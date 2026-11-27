@@ -79,8 +79,8 @@ class ReportRetrievalServiceSpec
       result match {
         case Left(value) => fail("unexpected")
         case Right(value) =>
-          value.success.ihtpOverview must have size 2
-          value.success.ihtpOverview
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 2
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails
             .filter(_.ihtPaymentReference.contains(testIhtPaymentReference))
             .map(_.ihtVersion) mustBe Seq("002")
       }
@@ -113,7 +113,7 @@ class ReportRetrievalServiceSpec
       result match {
         case Left(value) => fail("unexpected")
         case Right(value) =>
-          value.success.ihtpOverview must have size 3
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 3
       }
     }
     "returns all coming from both the connector and complete ua" in {
@@ -141,7 +141,7 @@ class ReportRetrievalServiceSpec
       result match {
         case Left(value) => fail("unexpected")
         case Right(value) =>
-          value.success.ihtpOverview must have size 3
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 3
       }
     }
     "filters out reports that are not updated after the submission" in {
@@ -169,7 +169,7 @@ class ReportRetrievalServiceSpec
       result match {
         case Left(value) => fail("unexpected")
         case Right(value) =>
-          value.success.ihtpOverview must have size 2
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 2
       }
     }
     "filters out drafts that match a paid report even when updated after the submission" in {
@@ -180,7 +180,7 @@ class ReportRetrievalServiceSpec
             Right(
               IhtpOverviewResponse(
                 IhtpOverviewSuccess(
-                  testOverviewResponse.as[Seq[IhtpOverviewReport]].filter(_.ihtStatus == "Paid")
+                  testOverviewResponse.as[Seq[IhtpOverviewReport]].filter(_.ihtStatus == "Allocated")
                 )
               )
             )
@@ -201,8 +201,8 @@ class ReportRetrievalServiceSpec
       result match {
         case Left(value) => fail("unexpected")
         case Right(value) =>
-          value.success.ihtpOverview must have size 1
-          value.success.ihtpOverview.map(_.ihtStatus) mustBe Seq("Paid")
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 1
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails.map(_.ihtStatus) mustBe Seq("Allocated")
       }
     }
     "filters based on optional ihtPaymentReference parameter" in {
@@ -236,7 +236,7 @@ class ReportRetrievalServiceSpec
       result match {
         case Left(value) => fail("unexpected")
         case Right(value) =>
-          value.success.ihtpOverview must have size 2
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 2
       }
     }
     "filters out based on optional ihtReference parameter" in {
@@ -268,7 +268,7 @@ class ReportRetrievalServiceSpec
       result match {
         case Left(value) => fail("unexpected")
         case Right(value) =>
-          value.success.ihtpOverview must have size 2
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 2
       }
     }
 
@@ -301,7 +301,7 @@ class ReportRetrievalServiceSpec
       result match {
         case Left(value) => fail("unexpected")
         case Right(value) =>
-          value.success.ihtpOverview must have size 1
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 1
       }
     }
 

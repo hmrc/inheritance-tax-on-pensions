@@ -108,8 +108,8 @@ class GetSubmissionListControllerSpec extends BaseSpec:
 
       status(result) mustEqual Status.OK
       contentAsJson(result) mustEqual Json.obj(
-        "success" -> Json.obj(
-          "ihtpOverview" -> Json.arr()
+        "ihtNoticeOverviewResponse" -> Json.obj(
+          "ihtNoticeDetails" -> Json.arr()
         )
       )
       verify(mockAuthConnector, times(1)).authorise(any(), any())(any(), any())

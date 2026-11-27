@@ -228,7 +228,6 @@ class ReportSubmissionServiceSpec
           IhTaxInformation(
             ihTaxChangeFlag = None,
             dateNoticeReceived = testPaymentNoticeDate,
-            noticeSubmittedByPr = Yes,
             knownBeneficiaries = Some(No),
             totalIhtPayable = Some(1000.00),
             totalInterestPayable = Some(50.00),
@@ -307,7 +306,6 @@ class ReportSubmissionServiceSpec
           IhTaxInformation(
             ihTaxChangeFlag = None,
             dateNoticeReceived = testPaymentNoticeDate,
-            noticeSubmittedByPr = Yes,
             knownBeneficiaries = Some(No),
             totalIhtPayable = Some(1000.00),
             totalInterestPayable = Some(50.00),
@@ -588,7 +586,6 @@ class ReportSubmissionServiceSpec
           IhTaxInformation(
             ihTaxChangeFlag = None,
             dateNoticeReceived = testPaymentNoticeDate,
-            noticeSubmittedByPr = Yes,
             knownBeneficiaries = Some(No),
             totalIhtPayable = Some(1000.00),
             totalInterestPayable = Some(50.00),
@@ -662,7 +659,6 @@ class ReportSubmissionServiceSpec
           IhTaxInformation(
             ihTaxChangeFlag = None,
             dateNoticeReceived = testPaymentNoticeDate,
-            noticeSubmittedByPr = Yes,
             knownBeneficiaries = Some(Yes),
             totalIhtPayable = Some(1234.56),
             totalInterestPayable = Some(1234.56),
@@ -738,7 +734,6 @@ class ReportSubmissionServiceSpec
       payloadCaptor.getValue.ihtNoticeRequest.ihTaxInformation mustBe IhTaxInformation(
         ihTaxChangeFlag = None,
         dateNoticeReceived = testPaymentNoticeDate,
-        noticeSubmittedByPr = Yes,
         knownBeneficiaries = Some(Yes),
         totalIhtPayable = Some(3000.50),
         totalInterestPayable = Some(75.25),
