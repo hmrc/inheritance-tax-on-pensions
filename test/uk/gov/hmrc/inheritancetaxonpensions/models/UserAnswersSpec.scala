@@ -34,6 +34,7 @@ class UserAnswersSpec extends AnyFreeSpec with Matchers with TestValues {
     srn = srn,
     uuid = uuid,
     data = Json.obj("someDataItem" -> "someDataItemValue"),
+    lastSet = Some(instant),
     lastUpdated = instant
   )
 
@@ -48,6 +49,11 @@ class UserAnswersSpec extends AnyFreeSpec with Matchers with TestValues {
            |  "uuid": "$uuid",
            |  "data": {
            |    "someDataItem": "someDataItemValue"
+           |  },
+           |  "lastSet": {
+           |    "$$date": {
+           |      "$$numberLong": "1718118467838"
+           |    }
            |  },
            |  "lastUpdated": {
            |    "$$date": {
@@ -72,6 +78,11 @@ class UserAnswersSpec extends AnyFreeSpec with Matchers with TestValues {
            |  "data": {
            |    "someDataItem": "someDataItemValue"
            |  },
+           |  "lastSet": {
+           |    "$$date": {
+           |      "$$numberLong": "1718118467838"
+           |    }
+           |  },
            |  "lastUpdated": {
            |    "$$date": {
            |      "$$numberLong": "1718118467838"
@@ -83,6 +94,55 @@ class UserAnswersSpec extends AnyFreeSpec with Matchers with TestValues {
 
       val result: JsValue = Json.toJson(userAnswers)
       result mustBe expectedJson
+    }
+
+    "Without an optional lastSet" - {
+      "read successfully" in {
+        val fromJson = Json.parse(
+          s"""
+               {
+             |  "_id": "$srn-$uuid",
+             |  "srn": "$srn",
+             |  "uuid": "$uuid",
+             |  "data": {
+             |    "someDataItem": "someDataItemValue"
+             |  },
+             |  "lastSet": null,
+             |  "lastUpdated": {
+             |    "$$date": {
+             |      "$$numberLong": "1718118467838"
+             |    }
+             |  }
+             |}
+             |""".stripMargin
+        )
+
+        val result = Json.fromJson[UserAnswers](fromJson)
+        result.map(res => res mustBe userAnswers.copy(lastSet = None))
+      }
+
+      "write successfully" in {
+        val expectedJson = Json.parse(
+          s"""
+           {
+             |  "_id": "$srn-$uuid",
+             |  "srn": "$srn",
+             |  "uuid": "$uuid",
+             |  "data": {
+             |    "someDataItem": "someDataItemValue"
+             |  },
+             |  "lastUpdated": {
+             |    "$$date": {
+             |      "$$numberLong": "1718118467838"
+             |    }
+             |  }
+             |}
+             |""".stripMargin
+        )
+
+        val result: JsValue = Json.toJson(userAnswers.copy(lastSet = None))
+        result mustBe expectedJson
+      }
     }
 
     "UserAnswers encryptedFormat" - {
@@ -98,7 +158,7 @@ class UserAnswersSpec extends AnyFreeSpec with Matchers with TestValues {
           "someOtherField" -> "non-PII data"
         )
 
-        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, Instant.now())
+        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, None, Instant.now())
         val json = format.writes(userAnswers)
         val result = format.reads(json)
 
@@ -124,7 +184,7 @@ class UserAnswersSpec extends AnyFreeSpec with Matchers with TestValues {
           "anotherField" -> "also non-PII"
         )
 
-        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, Instant.now())
+        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, None, Instant.now())
         val json = format.writes(userAnswers)
 
         (json \ "data" \ "someOtherField").get.asOpt[String] mustBe Some("non-PII data")
@@ -146,7 +206,7 @@ class UserAnswersSpec extends AnyFreeSpec with Matchers with TestValues {
           )
         )
 
-        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, Instant.now())
+        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, None, Instant.now())
         val json = format.writes(userAnswers)
         val result = format.reads(json).get
 
@@ -172,7 +232,7 @@ class UserAnswersSpec extends AnyFreeSpec with Matchers with TestValues {
           )
         )
 
-        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, Instant.now())
+        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, None, Instant.now())
         val json = format.writes(userAnswers)
         val result = format.reads(json)
 
@@ -206,7 +266,7 @@ class UserAnswersSpec extends AnyFreeSpec with Matchers with TestValues {
           )
         )
 
-        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, Instant.now())
+        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, None, Instant.now())
         val json = format.writes(userAnswers)
         val result = format.reads(json)
 
@@ -234,7 +294,7 @@ class UserAnswersSpec extends AnyFreeSpec with Matchers with TestValues {
           "nino" -> testNino
         )
 
-        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, Instant.now())
+        val userAnswers = UserAnswers(s"$srn-$uuid", srn, uuid, originalData, None, Instant.now())
         val json = format.writes(userAnswers)
         val result = format.reads(json).get
 

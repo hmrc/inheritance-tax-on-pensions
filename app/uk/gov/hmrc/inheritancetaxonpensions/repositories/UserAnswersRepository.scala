@@ -102,9 +102,23 @@ class UserAnswersRepository @Inject() (
         .headOption()
     }
 
-  def set(answers: UserAnswers): Future[Boolean] = {
+  def create(answers: UserAnswers): Future[Boolean] = {
+    val now = Instant.now(clock)
+    val updatedAnswers = answers.copy(lastUpdated = now) // no lastSet here
 
-    val updatedAnswers = answers.copy(lastUpdated = Instant.now(clock))
+    collection
+      .replaceOne(
+        filter = byId(updatedAnswers.id),
+        replacement = updatedAnswers,
+        options = ReplaceOptions().upsert(true)
+      )
+      .toFuture()
+      .map(_ => true)
+  }
+
+  def set(answers: UserAnswers): Future[Boolean] = {
+    val now = Instant.now(clock)
+    val updatedAnswers = answers.copy(lastUpdated = now, lastSet = Some(now))
 
     collection
       .replaceOne(
