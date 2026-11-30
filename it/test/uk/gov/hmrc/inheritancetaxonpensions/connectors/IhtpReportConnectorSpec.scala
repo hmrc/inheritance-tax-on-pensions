@@ -316,6 +316,73 @@ class IhtpReportConnectorSpec extends BaseConnectorSpec with TestValues {
         result mustBe Left(ErrorCodes.unexpectedResponse)
       }
     }
+
+    "include optional search parameters in the overview request" in {
+      val response = Json.obj(
+        "success" -> Json.obj(
+          "pstr" -> pstr,
+          "ihtpOverview" -> Json.arr()
+        )
+      )
+      val url =
+        s"$overviewUrl?pstr=$pstr&dateFrom=$testDateFrom&dateTo=$testDateTo" +
+          s"&ihtPaymentReference=$testIhtPaymentReference&ihtReference=$testIhtReference&nino=$testNino"
+
+      wireMockServer.stubFor(
+        get(urlEqualTo(url))
+          .willReturn(ok(response.toString))
+      )
+
+      whenReady(
+        connector.getOverview(
+          pstr,
+          testDateFrom,
+          testDateTo,
+          Some(testIhtPaymentReference),
+          Some(testIhtReference),
+          Some(testNino)
+        )
+      ) { result =>
+        WireMock.verify(getRequestedFor(urlEqualTo(url)))
+
+        result mustBe Right(IhtpOverviewResponse(IhtpOverviewSuccess(Seq())))
+      }
+    }
+
+    "return an empty overview when the response is unprocessable entity with code 087" in {
+      val response = Json.obj(
+        "errors" -> Json.obj(
+          "processingDate" -> "2026-06-07T16:12:49Z",
+          "code" -> "087",
+          "text" -> "No data found"
+        )
+      )
+
+      wireMockServer.stubFor(
+        get(urlEqualTo(s"$overviewUrl?pstr=$pstr&dateFrom=$testDateFrom&dateTo=$testDateTo"))
+          .willReturn(
+            aResponse()
+              .withStatus(UNPROCESSABLE_ENTITY)
+              .withHeader("Content-Type", "application/json")
+              .withBody(response.toString)
+          )
+      )
+
+      whenReady(connector.getOverview(pstr, testDateFrom, testDateTo, None, None, None)) { result =>
+        result mustBe Right(IhtpOverviewResponse(IhtpOverviewSuccess(Seq())))
+      }
+    }
+
+    "return bad request when the response from the server is not found" in {
+      wireMockServer.stubFor(
+        get(urlEqualTo(s"$overviewUrl?pstr=$pstr&dateFrom=$testDateFrom&dateTo=$testDateTo"))
+          .willReturn(notFound())
+      )
+
+      whenReady(connector.getOverview(pstr, testDateFrom, testDateTo, None, None, None)) { result =>
+        result mustBe Left(ErrorCodes.badRequest)
+      }
+    }
   }
 
   private lazy val reportSubmissionRequestBodyTestCases = Seq(
