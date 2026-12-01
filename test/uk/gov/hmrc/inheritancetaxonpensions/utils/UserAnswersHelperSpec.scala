@@ -110,5 +110,16 @@ class UserAnswersHelperSpec extends AnyFreeSpec with Matchers with TestValues {
         result mustBe a[Failure[JsResultException]]
       }
     }
+    "remove" - {
+      "should remove the optional field value" in {
+        val result = UserAnswersHelper.remove(userAnswers, JsPath \ "optionalField")
+        val removedValue = (result.get.data \ "optionalField").toOption
+        removedValue mustBe None
+      }
+      "should handle error" in {
+        val result = UserAnswersHelper.remove(userAnswers, JsPath \ "mandatoryField" \ "addedField")
+        result mustBe a[Failure[JsResultException]]
+      }
+    }
   }
 }

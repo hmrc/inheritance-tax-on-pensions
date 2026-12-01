@@ -74,4 +74,12 @@ object UserAnswersHelper {
       case JsError(errors) =>
         Failure(JsResultException(errors))
     }
+
+  def remove(userAnswers: UserAnswers, path: JsPath): Try[UserAnswers] =
+    userAnswers.data.removeObject(path) match {
+      case JsSuccess(jsValue, _) =>
+        Success(userAnswers.copy(data = jsValue))
+      case JsError(errors) =>
+        Failure(JsResultException(errors))
+    }
 }

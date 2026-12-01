@@ -20,6 +20,7 @@ import play.api.test.FakeRequest
 import play.api.mvc.AnyContentAsEmpty
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.inheritancetaxonpensions.repositories.UserAnswersRepository
+import uk.gov.hmrc.inheritancetaxonpensions.utils.UserAnswersHelper
 import uk.gov.hmrc.inheritancetaxonpensions.models._
 import utils.TestValues
 import org.scalatest.freespec.AnyFreeSpec
@@ -28,7 +29,7 @@ import uk.gov.hmrc.inheritancetaxonpensions.connectors.IhtpReportConnector
 import org.scalatest.matchers.must.Matchers
 import uk.gov.hmrc.inheritancetaxonpensions.validators.{JSONSchemaValidator, SchemaValidationResult}
 import org.scalatest.BeforeAndAfterEach
-import play.api.libs.json.{JsObject, Json}
+import play.api.libs.json.{JsObject, Json, JsPath}
 import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.YesNo.{No, Yes}
 import org.scalatest.concurrent.ScalaFutures.convertScalaFuture
 import org.mockito.ArgumentCaptor
@@ -37,6 +38,8 @@ import org.mockito.ArgumentMatchers._
 import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.IndividualOrTrust
 
 import scala.concurrent.Future
+
+import java.time.Instant
 
 class ReportSubmissionServiceSpec
     extends AnyFreeSpec
@@ -49,6 +52,9 @@ class ReportSubmissionServiceSpec
     reset(mockUserAnswersRepository, mockIhtpReportConnector, mockAmendmentService)
     when(mockAmendmentService.applyChangeFlags(any[IhtpPaymentNoticeSubmission](), any(), any())(any()))
       .thenAnswer(invocation => Future.successful(Right(invocation.getArgument[IhtpPaymentNoticeSubmission](0))))
+    when(mockUserAnswersRepository.get(testUserAnswersId))
+      .thenReturn(Future.successful(Some(validUserAnswers)))
+    when(mockUserAnswersRepository.set(any[UserAnswers]())).thenReturn(Future.successful(true))
   }
 
   implicit val hc: HeaderCarrier = HeaderCarrier()
@@ -798,7 +804,6 @@ class ReportSubmissionServiceSpec
 
     "reject beneficiaries without a saved address rather than submitting a placeholder" in {
       Seq("individual", "trust").foreach { beneficiaryType =>
-        reset(mockUserAnswersRepository, mockIhtpReportConnector)
         val details =
           if (beneficiaryType == "trust") deceasedPersonalDetailsUaJson ++ Json.obj("beneficiaryTrustName" -> trustName)
           else deceasedPersonalDetailsUaJson
@@ -875,6 +880,28 @@ class ReportSubmissionServiceSpec
       result mustBe a[SchemaValidationFailureException]
       result.getMessage must include("testPath: customMessage")
       verify(mockIhtpReportConnector, never).submitReport(any[IhtpPaymentNoticeSubmission]())(any[HeaderCarrier]())
+    }
+
+    "return duplicateSubmission when submission is already locked" in {
+      val lockedUserAnswers =
+        UserAnswersHelper
+          .set(
+            validUserAnswers,
+            JsPath \ "submissionLock",
+            Instant.now().toString
+          )
+          .get
+
+      when(mockUserAnswersRepository.get(testUserAnswersId))
+        .thenReturn(Future.successful(Some(lockedUserAnswers)))
+
+      val result =
+        service.submitReport(testUserAnswersId, testPstr, testIhtpAuthContext(rq)).futureValue
+
+      result mustBe Left(ErrorCodes.duplicateSubmission)
+
+      verify(mockIhtpReportConnector, never())
+        .submitReport(any[IhtpPaymentNoticeSubmission]())(any[HeaderCarrier]())
     }
   }
 }

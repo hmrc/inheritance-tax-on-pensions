@@ -24,5 +24,10 @@ object ErrorCodes {
   val entityNotFound: ErrorResponse = ErrorResponse(NOT_FOUND, "Entity not found")
   val unprocessableEntity: ErrorResponse =
     ErrorResponse(UNPROCESSABLE_ENTITY, "The request was received but could not be processed")
+  val duplicateSubmission: ErrorResponse =
+    ErrorResponse(
+      UNPROCESSABLE_ENTITY,
+      "The request was received but could not be processed due to a duplicate submission"
+    )
   val unexpectedResponse: ErrorResponse = ErrorResponse(INTERNAL_SERVER_ERROR, "Unexpected Response")
 }
