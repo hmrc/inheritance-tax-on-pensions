@@ -16,6 +16,7 @@
 
 package uk.gov.hmrc.inheritancetaxonpensions.services
 
+import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.NoticeSubmittedBy.PrOrPPR
 import uk.gov.hmrc.inheritancetaxonpensions.connectors.IhtpReportConnector
 import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.IndividualOrOrg.{Individual, Organisation}
 import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse}
@@ -77,7 +78,14 @@ class ReportRetrievalService @Inject() (
     } yield dsEither match {
       case Right(ds) =>
         val latestSubmittedReports =
-          IhtpOverviewSuccess.filterForHighestVersion(ds.success.ihtpOverview.toList, Nil).ihtpOverview
+          IhtpOverviewSuccess
+            .filterForHighestVersion(ds.ihtNoticeOverviewResponse.ihtNoticeDetails.toList, Nil)
+            .ihtNoticeDetails
+            .map(item =>
+              item.copy(paymentDueDate =
+                Some(item.dateNoticeReceived.getOrElse(LocalDate.now()).plusDays(dueDateDifferenceInDays))
+              )
+            )
         val filtered = inProgress
           .filter(ua =>
             val draftPaymentReference = UserAnswersHelper.getOptional(ua, "ihtPaymentReference").getOrElse("fail")
@@ -86,7 +94,9 @@ class ReportRetrievalService @Inject() (
               (item.ihtPaymentReference.getOrElse("test") == draftPaymentReference) &&
                 (item.submissionDate
                   .getOrElse(Instant.EPOCH)
-                  .isAfter(draftLastUpdated.atZone(ZoneId.of("Europe/Paris")).toInstant) || item.ihtStatus == "Paid")
+                  .isAfter(
+                    draftLastUpdated.atZone(ZoneId.of("Europe/Paris")).toInstant
+                  ) || item.ihtStatus == "Allocated")
             )
           )
         val mappedInProgress = filtered
@@ -95,6 +105,11 @@ class ReportRetrievalService @Inject() (
               uuid = Some(ua.uuid),
               fbNumber = None,
               submissionDate = None, // TODO get submissionDate from ua reportDetails.submissionDate if present
+              dateNoticeReceived = Some(
+                UserAnswersHelper
+                  .getOptionalAs[LocalDate](ua, s"${ihtTaxInformationPath}.${noticeToPayDatePath}")
+                  .getOrElse(LocalDate.now())
+              ),
               paymentDueDate = Some(
                 UserAnswersHelper
                   .getOptionalAs[LocalDate](ua, s"${ihtTaxInformationPath}.${noticeToPayDatePath}")
@@ -220,8 +235,8 @@ class ReportRetrievalService @Inject() (
               dateOfDeath = response.deceased.deceasedDetails.deceasedsDod
             )
           ),
-          estateRepresentative = Some(response.deceased.estateRepresentative),
-          didPrSubmit = Some(response.ihTaxInformation.noticeSubmittedByPr == Yes),
+          estateRepresentative = Some(response.deceased.deceasedDetails.estateRepresentative),
+          didPrSubmit = Some(response.deceased.deceasedDetails.noticeSubmittedBy == PrOrPPR),
           ihtTaxInformation = Some(
             IhTaxInformationAnswers(
               dateThePensionSchemeReceivedNoticeToPay = response.ihTaxInformation.dateNoticeReceived,

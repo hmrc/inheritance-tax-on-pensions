@@ -18,7 +18,7 @@ package uk.gov.hmrc.inheritancetaxonpensions.models
 
 import play.api.libs.json._
 import play.api.libs.functional.syntax._
-import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.{IndividualOrOrg, IndividualOrTrust, YesNo}
+import uk.gov.hmrc.inheritancetaxonpensions.models.etmp._
 
 import java.time.Instant
 
@@ -58,8 +58,7 @@ object ReportDetails {
 case class Deceased(
   deceasedChangeFlag: Option[YesNo] = None,
   deceasedPersonalDetails: DeceasedPersonalDetails,
-  deceasedDetails: DeceasedDetails,
-  estateRepresentative: String
+  deceasedDetails: DeceasedDetails
 )
 
 object Deceased {
@@ -85,7 +84,9 @@ object DeceasedPersonalDetails {
 case class DeceasedDetails(
   deceasedsDob: String,
   deceasedsDod: String,
-  ihtRefNumber: String
+  ihtRefNumber: String,
+  noticeSubmittedBy: NoticeSubmittedBy,
+  estateRepresentative: String
 )
 
 object DeceasedDetails {
@@ -264,7 +265,6 @@ object IhtResponse {
 case class IhTaxInformation(
   ihTaxChangeFlag: Option[YesNo] = None,
   dateNoticeReceived: String,
-  noticeSubmittedByPr: YesNo,
   knownBeneficiaries: Option[YesNo],
   totalIhtPayable: Option[Double],
   totalInterestPayable: Option[Double],

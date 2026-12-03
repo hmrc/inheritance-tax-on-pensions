@@ -16,6 +16,7 @@
 
 package utils
 
+import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.NoticeSubmittedBy.PrOrPPR
 import play.api.mvc.Request
 import uk.gov.hmrc.inheritancetaxonpensions.config.Constants
 import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.IndividualOrOrg.{Individual => IorOIndividual, Organisation}
@@ -109,13 +110,14 @@ trait TestValues extends Generators {
   private val deceasedDetailsPayloadSection = DeceasedDetails(
     deceasedsDob = testDateOfBirth,
     deceasedsDod = testDateOfDeath,
-    ihtRefNumber = testIhtReference
+    ihtRefNumber = testIhtReference,
+    noticeSubmittedBy = PrOrPPR,
+    estateRepresentative = "02"
   )
 
   val deceasedPayloadSection: Deceased = Deceased(
     deceasedPersonalDetails = deceasedPersonalDetailsPayloadSection,
-    deceasedDetails = deceasedDetailsPayloadSection,
-    estateRepresentative = "02"
+    deceasedDetails = deceasedDetailsPayloadSection
   )
 
   private val prContactDetailsIndividualPayloadSection = PrContactDetails(
@@ -208,7 +210,6 @@ trait TestValues extends Generators {
       IhTaxInformation(
         ihTaxChangeFlag = None,
         dateNoticeReceived = testPaymentNoticeDate,
-        noticeSubmittedByPr = Yes,
         knownBeneficiaries = Some(No),
         totalIhtPayable = Some(1000.00),
         totalInterestPayable = Some(50.00),
@@ -230,7 +231,6 @@ trait TestValues extends Generators {
       IhTaxInformation(
         ihTaxChangeFlag = None,
         dateNoticeReceived = testPaymentNoticeDate,
-        noticeSubmittedByPr = Yes,
         knownBeneficiaries = Some(No),
         totalIhtPayable = Some(1000.00),
         totalInterestPayable = Some(50.00),
@@ -319,7 +319,7 @@ trait TestValues extends Generators {
     Json.obj(
       "fbNumber" -> testFormBundleNumber,
       "submissionDate" -> "2026-04-10T16:12:49Z",
-      "paymentDueDate" -> "2026-10-10",
+      "dateNoticeReceived" -> "2026-10-10",
       "ihtVersion" -> "001",
       "inheritanceTaxReference" -> testIhtReference,
       "ihtPaymentReference" -> testIhtPaymentReference,
@@ -327,12 +327,12 @@ trait TestValues extends Generators {
       "firstForename" -> "Firstname",
       "secondForename" -> "E",
       "surname" -> "Surname",
-      "ihtStatus" -> "Paid"
+      "ihtStatus" -> "Allocated"
     ),
     Json.obj(
       "fbNumber" -> testFormBundleNumber,
       "submissionDate" -> "2026-04-10T16:12:49Z",
-      "paymentDueDate" -> "2026-10-10",
+      "dateNoticeReceived" -> "2026-10-10",
       "ihtVersion" -> "002",
       "inheritanceTaxReference" -> testIhtReference,
       "ihtPaymentReference" -> testIhtPaymentReference,
@@ -340,12 +340,12 @@ trait TestValues extends Generators {
       "firstForename" -> "Firstname",
       "secondForename" -> "E",
       "surname" -> "Surname",
-      "ihtStatus" -> "Not reconciled"
+      "ihtStatus" -> "Submitted"
     ),
     Json.obj(
       "fbNumber" -> secondFormBundleNumber,
       "submissionDate" -> "2026-04-10T16:12:49Z",
-      "paymentDueDate" -> "2026-10-10",
+      "dateNoticeReceived" -> "2026-10-10",
       "ihtVersion" -> "001",
       "inheritanceTaxReference" -> secondIhtReference,
       "ihtPaymentReference" -> secondIhtPaymentReference,
@@ -353,7 +353,7 @@ trait TestValues extends Generators {
       "firstForename" -> "Firstnametwo",
       "secondForename" -> "E",
       "surname" -> "Surname",
-      "ihtStatus" -> "Not reconciled"
+      "ihtStatus" -> "Submitted"
     )
   )
 
@@ -383,9 +383,10 @@ trait TestValues extends Generators {
         "deceasedDetails" -> Json.obj(
           "deceasedsDob" -> "1950-01-01",
           "deceasedsDod" -> "2026-01-01",
-          "ihtRefNumber" -> testIhtReference
-        ),
-        "estateRepresentative" -> "02"
+          "ihtRefNumber" -> testIhtReference,
+          "noticeSubmittedBy" -> "01",
+          "estateRepresentative" -> "02"
+        )
       ),
       "personalRep" -> Json.obj(
         "typeOfPr" -> "01",
@@ -405,7 +406,6 @@ trait TestValues extends Generators {
       ),
       "ihTaxInformation" -> Json.obj(
         "dateNoticeReceived" -> "2026-03-27",
-        "noticeSubmittedByPr" -> "Yes",
         "knownBeneficiaries" -> "No",
         "totalIhtPayable" -> 100,
         "totalInterestPayable" -> 10,

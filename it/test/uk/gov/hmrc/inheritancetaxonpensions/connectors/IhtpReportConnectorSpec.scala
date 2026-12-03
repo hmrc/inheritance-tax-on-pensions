@@ -244,9 +244,8 @@ class IhtpReportConnectorSpec extends BaseConnectorSpec with TestValues {
 
     "return a valid overview response for a successful call" in {
       val response = Json.obj(
-        "success" -> Json.obj(
-          "pstr" -> "24000001IN",
-          "ihtpOverview" -> Json.arr()
+        "ihtNoticeOverviewResponse" -> Json.obj(
+          "ihtNoticeDetails" -> Json.arr()
         )
       )
 
@@ -319,9 +318,8 @@ class IhtpReportConnectorSpec extends BaseConnectorSpec with TestValues {
 
     "include optional search parameters in the overview request" in {
       val response = Json.obj(
-        "success" -> Json.obj(
-          "pstr" -> pstr,
-          "ihtpOverview" -> Json.arr()
+        "ihtNoticeOverviewResponse" -> Json.obj(
+          "ihtNoticeDetails" -> Json.arr()
         )
       )
       val url =

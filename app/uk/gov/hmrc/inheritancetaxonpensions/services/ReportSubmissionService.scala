@@ -21,7 +21,7 @@ import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
 import uk.gov.hmrc.inheritancetaxonpensions.repositories.UserAnswersRepository
 import uk.gov.hmrc.inheritancetaxonpensions.utils.UserAnswersHelper
-import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.{IndividualOrOrg, IndividualOrTrust, YesNo}
+import uk.gov.hmrc.inheritancetaxonpensions.models.etmp._
 import uk.gov.hmrc.inheritancetaxonpensions.connectors.IhtpReportConnector
 import uk.gov.hmrc.inheritancetaxonpensions.validators.{JSONSchemaValidator, SchemaPaths}
 import uk.gov.hmrc.inheritancetaxonpensions.config.Constants
@@ -58,7 +58,7 @@ class ReportSubmissionService @Inject() (
                 Future.successful(Left(errorResponse))
               case Right(submissionPayLoad) =>
                 val payloadAsJson = Json.toJson(submissionPayLoad)
-                val schema = SchemaPaths.EPID1767_v1_0_0
+                val schema = SchemaPaths.EPID1767_v1_2_0
                 val validationResult = jsonPayloadSchemaValidator.validatePayload(schema, payloadAsJson)
                 if (validationResult.hasErrors) {
                   throw SchemaValidationFailureException(
@@ -150,9 +150,15 @@ class ReportSubmissionService @Inject() (
       deceasedDetails = DeceasedDetails(
         deceasedsDob = birthDeathDates.dateOfBirth,
         deceasedsDod = birthDeathDates.dateOfDeath,
-        ihtRefNumber = inheritanceTaxReferenceNumber
-      ),
-      estateRepresentative = estateRepresentative
+        ihtRefNumber = inheritanceTaxReferenceNumber,
+        noticeSubmittedBy = NoticeSubmittedBy(
+          UserAnswersHelper.getMandatoryAs[Boolean](
+            userAnswers,
+            "didPrSubmit"
+          )
+        ),
+        estateRepresentative = estateRepresentative
+      )
     )
 
     IhtpPaymentNoticeSubmission(
@@ -207,12 +213,6 @@ class ReportSubmissionService @Inject() (
       dateNoticeReceived = UserAnswersHelper.getMandatory(
         userAnswers,
         "ihtTaxInformation.dateThePensionSchemeReceivedNoticeToPay"
-      ),
-      noticeSubmittedByPr = YesNo(
-        UserAnswersHelper.getMandatoryAs[Boolean](
-          userAnswers,
-          "didPrSubmit"
-        )
       ),
       knownBeneficiaries = UserAnswersHelper
         .getOptionalAs[Boolean](
