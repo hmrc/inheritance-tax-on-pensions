@@ -141,7 +141,7 @@ class ReportRetrievalServiceSpec
       result match {
         case Left(value) => fail("unexpected")
         case Right(value) =>
-          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 3
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 2
       }
     }
     "filters out reports that are not updated after the submission" in {
@@ -236,7 +236,7 @@ class ReportRetrievalServiceSpec
       result match {
         case Left(value) => fail("unexpected")
         case Right(value) =>
-          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 2
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 1
       }
     }
     "filters out based on optional ihtReference parameter" in {
@@ -348,6 +348,8 @@ class ReportRetrievalServiceSpec
         .thenReturn(Future.successful(None))
       when(mockUserAnswersRepository.set(any()))
         .thenReturn(Future.successful(true))
+      when(mockUserAnswersRepository.create(any()))
+        .thenReturn(Future.successful(true))
 
       val result = service.getReport(testPstr, srn, None, Some(testIhtPaymentReference), Some(testIhtVersion))
 
@@ -416,6 +418,8 @@ class ReportRetrievalServiceSpec
         .thenReturn(Future.successful(Some(emptyUserAnswers.copy(data = testUserAnswerJson))))
       when(mockUserAnswersRepository.set(any()))
         .thenReturn(Future.successful(true))
+      when(mockUserAnswersRepository.create(any()))
+        .thenReturn(Future.successful(true))
 
       val result = service.getReport(testPstr, srn, Some("testFbNumber"), None, None)
 
@@ -431,7 +435,8 @@ class ReportRetrievalServiceSpec
           (actualData \ "ihtVersion").as[String] mustBe testIhtVersion
       }
 
-      verify(mockUserAnswersRepository, times(1)).set(any())
+      verify(mockUserAnswersRepository, times(1)).create(any())
+      verify(mockUserAnswersRepository, never).set(any())
     }
 
     "maps beneficiary details from the response into user answers" in {
@@ -509,6 +514,8 @@ class ReportRetrievalServiceSpec
         .thenReturn(Future.successful(None))
       when(mockUserAnswersRepository.set(any()))
         .thenReturn(Future.successful(true))
+      when(mockUserAnswersRepository.create(any()))
+        .thenReturn(Future.successful(true))
 
       val result = service.getReport(testPstr, srn, None, Some(testIhtPaymentReference), Some(testIhtVersion))
 
@@ -572,6 +579,8 @@ class ReportRetrievalServiceSpec
       when(mockUserAnswersRepository.getByPaymentReference(any()))
         .thenReturn(Future.successful(None))
       when(mockUserAnswersRepository.set(any()))
+        .thenReturn(Future.successful(true))
+      when(mockUserAnswersRepository.create(any()))
         .thenReturn(Future.successful(true))
 
       val result = service.getReport(testPstr, srn, None, Some(testIhtPaymentReference), Some(testIhtVersion))

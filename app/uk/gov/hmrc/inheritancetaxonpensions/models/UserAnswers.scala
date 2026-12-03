@@ -28,6 +28,7 @@ final case class UserAnswers(
   srn: String,
   uuid: String,
   data: JsObject = Json.obj(),
+  lastSet: Option[Instant] = None,
   lastUpdated: Instant = Instant.now
 )
 
@@ -39,6 +40,7 @@ object UserAnswers {
       .and((__ \ "srn").read[String])
       .and((__ \ "uuid").read[String])
       .and((__ \ "data").read[JsObject])
+      .and((__ \ "lastSet").readNullable(using MongoJavatimeFormats.instantFormat))
       .and((__ \ "lastUpdated").read(using MongoJavatimeFormats.instantFormat))(UserAnswers.apply)
 
   private val writes: OWrites[UserAnswers] =
@@ -47,8 +49,9 @@ object UserAnswers {
       .and((__ \ "srn").write[String])
       .and((__ \ "uuid").write[String])
       .and((__ \ "data").write[JsObject])
+      .and((__ \ "lastSet").writeNullable(using MongoJavatimeFormats.instantFormat))
       .and((__ \ "lastUpdated").write(using MongoJavatimeFormats.instantFormat))(ua =>
-        (ua.id, ua.srn, ua.uuid, ua.data, ua.lastUpdated)
+        (ua.id, ua.srn, ua.uuid, ua.data, ua.lastSet, ua.lastUpdated)
       )
 
   implicit val format: OFormat[UserAnswers] = OFormat(reads, writes)
@@ -99,6 +102,7 @@ object UserAnswers {
         .and((__ \ "srn").read[String])
         .and((__ \ "uuid").read[String])
         .and((__ \ "data").read[JsObject].map(decryptObject(_)))
+        .and((__ \ "lastSet").readNullable(MongoJavatimeFormats.instantFormat))
         .and((__ \ "lastUpdated").read(MongoJavatimeFormats.instantFormat))(UserAnswers.apply)
 
     val writes: OWrites[UserAnswers] = OWrites { ua =>
@@ -107,6 +111,7 @@ object UserAnswers {
         "srn" -> ua.srn,
         "uuid" -> ua.uuid,
         "data" -> encryptObject(ua.data),
+        "lastSet" -> ua.lastSet.map(ls => MongoJavatimeFormats.instantFormat.writes(ls)),
         "lastUpdated" -> MongoJavatimeFormats.instantFormat.writes(ua.lastUpdated)
       )
     }

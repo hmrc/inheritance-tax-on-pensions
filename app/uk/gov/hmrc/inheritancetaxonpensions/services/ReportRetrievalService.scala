@@ -89,13 +89,13 @@ class ReportRetrievalService @Inject() (
         val filtered = inProgress
           .filter(ua =>
             val draftPaymentReference = UserAnswersHelper.getOptional(ua, "ihtPaymentReference").getOrElse("fail")
-            val draftLastUpdated = ua.lastUpdated
+            val draftLastSet = ua.lastSet
             !latestSubmittedReports.exists(item =>
               (item.ihtPaymentReference.getOrElse("test") == draftPaymentReference) &&
                 (item.submissionDate
                   .getOrElse(Instant.EPOCH)
                   .isAfter(
-                    draftLastUpdated.atZone(ZoneId.of("Europe/Paris")).toInstant
+                    draftLastSet.getOrElse(Instant.EPOCH)
                   ) || item.ihtStatus == "Allocated")
             )
           )
@@ -132,7 +132,11 @@ class ReportRetrievalService @Inject() (
               allocatedDate = None
             )
           )
-        val all = mappedInProgress ++ latestSubmittedReports
+        val latestSubmittedReportsFiltered = latestSubmittedReports.filter { submitted =>
+          val submittedihtPaymentReference = submitted.ihtPaymentReference.getOrElse("submittedFail")
+          !mappedInProgress.exists(_.ihtPaymentReference.contains(submittedihtPaymentReference))
+        }
+        val all = mappedInProgress ++ latestSubmittedReportsFiltered
         val allFiltered = all
           .filter(item =>
             if (optionalIhtPaymentReference.isEmpty) true
@@ -166,7 +170,7 @@ class ReportRetrievalService @Inject() (
           val ihtNoticeResponse =
             response.json.as[IhtpPaymentNoticeRetrievalResponse]
 
-          setUserAnswers(ihtNoticeResponse.ihtNoticeResponse, srn, fbNumber).map { case (uuid, userAnswersJson) =>
+          createUserAnswers(ihtNoticeResponse.ihtNoticeResponse, srn, fbNumber).map { case (uuid, userAnswersJson) =>
             Right(
               uuid,
               response.header("correlationid").getOrElse(""),
@@ -176,7 +180,7 @@ class ReportRetrievalService @Inject() (
         }
       }
 
-  private def setUserAnswers(response: IhtNoticeResponse, srn: String, fbNumber: Option[String])(implicit
+  private def createUserAnswers(response: IhtNoticeResponse, srn: String, fbNumber: Option[String])(implicit
     ec: ExecutionContext
   ): Future[(String, JsValue)] =
     val paymentReference = response.reportDetails.ihtPaymentReference
@@ -193,7 +197,7 @@ class ReportRetrievalService @Inject() (
             lastUpdated = Instant.now(clock)
           )
           if (fbNumber.isDefined) {
-            userAnswersRepository.set(userAnswers).map(_ => (userAnswers.uuid, Json.toJson(userAnswers)))
+            userAnswersRepository.create(userAnswers).map(_ => (userAnswers.uuid, Json.toJson(userAnswers)))
           } else {
             Future.successful((userAnswers.uuid, Json.toJson(userAnswers)))
           }
@@ -208,7 +212,7 @@ class ReportRetrievalService @Inject() (
               lastUpdated = Instant.now(clock),
               data = data
             )
-          userAnswersRepository.set(userAnswers).map(_ => (uuid, Json.toJson(userAnswers)))
+          userAnswersRepository.create(userAnswers).map(_ => (uuid, Json.toJson(userAnswers)))
       }
 
   private def buildData(response: IhtNoticeResponse): JsObject =

@@ -51,7 +51,7 @@ class UserAnswersRepositorySpec
   private val stubClock: Clock = Clock.fixed(instant, ZoneId.systemDefault)
 
   private val userAnswers =
-    UserAnswers(s"$srn-$uuid", srn, uuid, Json.obj("foo" -> "bar"), Instant.ofEpochSecond(1))
+    UserAnswers(s"$srn-$uuid", srn, uuid, Json.obj("foo" -> "bar"), None, Instant.ofEpochSecond(1))
 
   private val mockAppConfig = mock[AppConfig]
   private val mockEncryptionService = mock[EncryptionService]
@@ -70,9 +70,24 @@ class UserAnswersRepositorySpec
 
     "must set the last updated time on the supplied user answers to `now`, and save them" in {
 
-      val expectedResult = userAnswers.copy(lastUpdated = instant)
+      val expectedResult = userAnswers.copy(lastUpdated = instant, lastSet = Some(instant))
 
       repository.set(userAnswers).futureValue
+      val updatedRecord = find(Filters.equal("_id", userAnswers.id)).futureValue.headOption.value
+
+      updatedRecord.mustEqual(expectedResult)
+    }
+
+    mustPreserveMdc(repository.set(userAnswers))
+  }
+
+  ".create" - {
+
+    "must set the last updated time on the supplied user answers to `now`, but not lastSet" in {
+
+      val expectedResult = userAnswers.copy(lastUpdated = instant, lastSet = None)
+
+      repository.create(userAnswers).futureValue
       val updatedRecord = find(Filters.equal("_id", userAnswers.id)).futureValue.headOption.value
 
       updatedRecord.mustEqual(expectedResult)
@@ -183,7 +198,14 @@ class UserAnswersRepositorySpec
       val testSrn2 = "S2400000002"
       val testUuid2 = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
       val userAnswers2 =
-        UserAnswers(s"$testSrn2-$testUuid2", testSrn2, testUuid2, Json.obj("foo" -> "bar"), Instant.ofEpochSecond(2))
+        UserAnswers(
+          s"$testSrn2-$testUuid2",
+          testSrn2,
+          testUuid2,
+          Json.obj("foo" -> "bar"),
+          None,
+          Instant.ofEpochSecond(2)
+        )
 
       insert(userAnswers).futureValue
       insert(userAnswers2).futureValue
@@ -201,7 +223,7 @@ class UserAnswersRepositorySpec
     "must return multiple user answers for the same SRN with different UUIDs" in {
       val testUuid2 = "cccccccc-cccc-cccc-cccc-cccccccccccc"
       val userAnswers2 =
-        UserAnswers(s"$srn-$testUuid2", srn, testUuid2, Json.obj("foo" -> "bar"), Instant.ofEpochSecond(2))
+        UserAnswers(s"$srn-$testUuid2", srn, testUuid2, Json.obj("foo" -> "bar"), None, Instant.ofEpochSecond(2))
 
       insert(userAnswers).futureValue
       insert(userAnswers2).futureValue
