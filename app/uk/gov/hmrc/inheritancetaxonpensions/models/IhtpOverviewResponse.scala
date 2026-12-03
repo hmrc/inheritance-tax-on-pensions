@@ -24,13 +24,13 @@ import scala.annotation.tailrec
 
 import java.time.{Instant, LocalDate}
 
-case class IhtpOverviewResponse(success: IhtpOverviewSuccess)
+case class IhtpOverviewResponse(ihtNoticeOverviewResponse: IhtpOverviewSuccess)
 
 object IhtpOverviewResponse {
   implicit val formats: OFormat[IhtpOverviewResponse] = Json.format[IhtpOverviewResponse]
 }
 
-case class IhtpOverviewSuccess(ihtpOverview: Seq[IhtpOverviewReport])
+case class IhtpOverviewSuccess(ihtNoticeDetails: Seq[IhtpOverviewReport])
 
 object IhtpOverviewSuccess {
   implicit val formats: OFormat[IhtpOverviewSuccess] = Json.format[IhtpOverviewSuccess]
@@ -64,6 +64,7 @@ case class IhtpOverviewReport(
   uuid: Option[String],
   fbNumber: Option[String],
   submissionDate: Option[Instant],
+  dateNoticeReceived: Option[LocalDate],
   paymentDueDate: Option[LocalDate],
   ihtVersion: String,
   inheritanceTaxReference: String,
@@ -86,6 +87,7 @@ object IhtpOverviewReport extends Logging {
       .readNullable[String]
       .and((JsPath \ "fbNumber").readNullable[String])
       .and((JsPath \ "submissionDate").readNullable[Instant])
+      .and((JsPath \ "dateNoticeReceived").readNullable[LocalDate])
       .and((JsPath \ "paymentDueDate").readNullable[LocalDate])
       .and((JsPath \ "ihtVersion").read[String])
       .and((JsPath \ "ihtPaymentReference").readNullable[String])
@@ -98,6 +100,7 @@ object IhtpOverviewReport extends Logging {
           uuid,
           fbNumber,
           submissionDate,
+          dateNoticeReceived,
           paymentDueDate,
           ihtVersion,
           ihtPaymentReference,
@@ -111,6 +114,7 @@ object IhtpOverviewReport extends Logging {
             uuid,
             fbNumber,
             submissionDate,
+            dateNoticeReceived,
             paymentDueDate,
             ihtVersion,
             getInheritanceTaxReference(ihtPaymentReference),

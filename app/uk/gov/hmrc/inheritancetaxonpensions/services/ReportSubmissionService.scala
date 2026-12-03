@@ -21,19 +21,18 @@ import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
 import uk.gov.hmrc.inheritancetaxonpensions.repositories.UserAnswersRepository
 import uk.gov.hmrc.inheritancetaxonpensions.utils.UserAnswersHelper
-import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.{IndividualOrOrg, IndividualOrTrust, YesNo}
+import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.*
 import uk.gov.hmrc.inheritancetaxonpensions.connectors.IhtpReportConnector
 import uk.gov.hmrc.inheritancetaxonpensions.validators.{JSONSchemaValidator, SchemaPaths}
-import uk.gov.hmrc.inheritancetaxonpensions.config.Constants
+import uk.gov.hmrc.inheritancetaxonpensions.config.{AppConfig, Constants}
 import com.google.inject.{Inject, Singleton}
 import play.api.Logging
-import play.api.libs.json._
+import play.api.libs.json.*
 import uk.gov.hmrc.inheritancetaxonpensions.models.audit.ReportSubmittedAuditModel
-import uk.gov.hmrc.inheritancetaxonpensions.models._
+import uk.gov.hmrc.inheritancetaxonpensions.models.*
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Try
-
 import java.time.{Duration, Instant}
 
 @Singleton
@@ -42,7 +41,8 @@ class ReportSubmissionService @Inject() (
   jsonPayloadSchemaValidator: JSONSchemaValidator,
   ihtpReportConnector: IhtpReportConnector,
   auditService: AuditService,
-  amendmentService: AmendmentService
+  amendmentService: AmendmentService,
+  config: AppConfig,
 )(implicit ec: ExecutionContext)
     extends Logging {
 
@@ -53,8 +53,6 @@ class ReportSubmissionService @Inject() (
       userAnswersOpt <- userAnswersRepository.get(userAnswersId)
       result <- userAnswersOpt match {
         case Some(ua) if isSubmissionLocked(ua) =>
-          logger.info("here")
-
           logger.warn(
             s"[ReportSubmissionService][submitReport] User answer $userAnswersId is locked for submission within the last 5 minutes"
           )
@@ -71,8 +69,6 @@ class ReportSubmissionService @Inject() (
               )
               .get
 
-          logger.info(lockedUserAnswers.data.toString())
-
           for {
             _ <- userAnswersRepository.set(lockedUserAnswers)
 
@@ -84,21 +80,16 @@ class ReportSubmissionService @Inject() (
               )
               .flatMap {
                 case Left(errorResponse) =>
-                  logger.info("here1")
-                  unlockUserAnswers(lockedUserAnswers).map(_ => Left(errorResponse))
+                  unlockSubmission(lockedUserAnswers).map(_ => Left(errorResponse))
 
                 case Right(submissionPayload) =>
-                  logger.info("here2")
                   val payloadAsJson = Json.toJson(submissionPayload)
-                  val schema = SchemaPaths.EPID1767_v1_0_0
+                  val schema = SchemaPaths.EPID1767_v1_2_0
                   val validationResult =
                     jsonPayloadSchemaValidator.validatePayload(schema, payloadAsJson)
 
-                  logger.info("here3")
-
                   if (validationResult.hasErrors) {
-                    unlockUserAnswers(lockedUserAnswers).flatMap { _ =>
-                      logger.info("here4")
+                    unlockSubmission(lockedUserAnswers).flatMap { _ =>
                       Future.failed(
                         SchemaValidationFailureException(
                           s"Invalid payload - validationErrors: ${validationResult.toString}"
@@ -106,18 +97,15 @@ class ReportSubmissionService @Inject() (
                       )
                     }
                   } else {
-                    logger.info("here5")
                     ihtpReportConnector.submitReport(submissionPayload).flatMap {
                       case Right(submissionResponse) =>
-                        logger.info("here6")
                         auditService.audit(
                           ReportSubmittedAuditModel.build(submissionPayload, version)
                         )
                         Future.successful(Right(submissionResponse))
 
                       case Left(errorResponse) =>
-                        logger.info("here7")
-                        unlockUserAnswers(lockedUserAnswers).map(_ => Left(errorResponse))
+                        unlockSubmission(lockedUserAnswers).map(_ => Left(errorResponse))
                     }
                   }
               }
@@ -136,10 +124,10 @@ class ReportSubmissionService @Inject() (
       .asOpt[String]
       .flatMap(value => Try(Instant.parse(value)).toOption)
       .exists { timestamp =>
-        Duration.between(timestamp, Instant.now()).toMinutes < 5
+        Duration.between(timestamp, Instant.now()).toMinutes < config.submissionLockDuration.toMinutes
       }
 
-  private def unlockUserAnswers(userAnswers: UserAnswers): Future[Unit] = {
+  private def unlockSubmission(userAnswers: UserAnswers): Future[Unit] = {
     val updatedUserAnswers =
       UserAnswersHelper.remove(userAnswers, JsPath \ "submissionLock").get
 
@@ -215,9 +203,15 @@ class ReportSubmissionService @Inject() (
       deceasedDetails = DeceasedDetails(
         deceasedsDob = birthDeathDates.dateOfBirth,
         deceasedsDod = birthDeathDates.dateOfDeath,
-        ihtRefNumber = inheritanceTaxReferenceNumber
-      ),
-      estateRepresentative = estateRepresentative
+        ihtRefNumber = inheritanceTaxReferenceNumber,
+        noticeSubmittedBy = NoticeSubmittedBy(
+          UserAnswersHelper.getMandatoryAs[Boolean](
+            userAnswers,
+            "didPrSubmit"
+          )
+        ),
+        estateRepresentative = estateRepresentative
+      )
     )
 
     IhtpPaymentNoticeSubmission(
@@ -272,12 +266,6 @@ class ReportSubmissionService @Inject() (
       dateNoticeReceived = UserAnswersHelper.getMandatory(
         userAnswers,
         "ihtTaxInformation.dateThePensionSchemeReceivedNoticeToPay"
-      ),
-      noticeSubmittedByPr = YesNo(
-        UserAnswersHelper.getMandatoryAs[Boolean](
-          userAnswers,
-          "didPrSubmit"
-        )
       ),
       knownBeneficiaries = UserAnswersHelper
         .getOptionalAs[Boolean](

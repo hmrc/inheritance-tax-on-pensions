@@ -18,7 +18,7 @@ package uk.gov.hmrc.inheritancetaxonpensions.models.audit
 
 import play.api.libs.json._
 import uk.gov.hmrc.inheritancetaxonpensions.models.IhtpPaymentNoticeSubmission
-import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.YesNo
+import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.{NoticeSubmittedBy, YesNo}
 import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.YesNo.Yes
 import play.api.libs.functional.syntax._
 
@@ -90,7 +90,7 @@ case class ReportSubmittedAuditModel(submissionPayLoad: IhtpPaymentNoticeSubmiss
     ihTaxInformation = IhTaxInformation(
       etmpIhTaxInformation.ihTaxChangeFlag.contains(YesNo.Yes),
       etmpIhTaxInformation.dateNoticeReceived,
-      fromYesNo(etmpIhTaxInformation.noticeSubmittedByPr.value),
+      etmpDeceasedDetails.noticeSubmittedBy == NoticeSubmittedBy.PrOrPPR,
       fromYesNoOption(etmpIhTaxInformation.knownBeneficiaries),
       etmpIhTaxInformation.totalIhtPayable,
       etmpIhTaxInformation.totalInterestPayable,

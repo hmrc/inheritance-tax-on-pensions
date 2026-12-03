@@ -17,7 +17,7 @@
 package uk.gov.hmrc.inheritancetaxonpensions.validators
 
 import com.networknt.schema.{SchemaRegistry, SpecificationVersion}
-import uk.gov.hmrc.inheritancetaxonpensions.validators.SchemaPaths.EPID1767_v1_0_0
+import uk.gov.hmrc.inheritancetaxonpensions.validators.SchemaPaths.EPID1767_v1_2_0
 import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.inheritancetaxonpensions.models.ReportDetails
 import utils.BaseSpec
@@ -27,7 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import play.api.Application
 import play.api.libs.json.{JsValue, Json}
 import org.scalatestplus.mockito.MockitoSugar.mock
-import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.YesNo
+import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.{NoticeSubmittedBy, YesNo}
 
 import scala.util.Using
 
@@ -46,7 +46,7 @@ class JSONSchemaValidatorSpec extends BaseSpec {
   private lazy val jsonPayloadSchemaValidator: JSONSchemaValidator = app.injector.instanceOf[JSONSchemaValidator]
 
   private lazy val adjustedSchema: JsValue =
-    Using.resource(getClass.getResourceAsStream(EPID1767_v1_0_0))(stream => Json.parse(stream))
+    Using.resource(getClass.getResourceAsStream(EPID1767_v1_2_0))(stream => Json.parse(stream))
 
   private def validatesDefinition(definition: String, data: JsValue): Boolean = {
     val objectMapper = new ObjectMapper()
@@ -65,7 +65,7 @@ class JSONSchemaValidatorSpec extends BaseSpec {
     "should successfully validate json payload against EPID1767 working version 0.2 schema" in {
       for {
         declarations <- Seq(declarationsPayloadSection, declarationsPspPayloadSection)
-        noticeSubmittedByPr <- Seq(YesNo.Yes, YesNo.No)
+        noticeSubmittedBy <- Seq(NoticeSubmittedBy.PrOrPPR, NoticeSubmittedBy.Beneficiary)
         knownBeneficiaries <- Seq(YesNo.Yes, YesNo.No)
       } {
         val json: JsValue = Json.toJson(
@@ -73,20 +73,27 @@ class JSONSchemaValidatorSpec extends BaseSpec {
             ihtNoticeRequest = testReportSubmissionRequestBody.ihtNoticeRequest.copy(
               declarations = declarations,
               ihTaxInformation = testReportSubmissionRequestBody.ihtNoticeRequest.ihTaxInformation.copy(
-                noticeSubmittedByPr = noticeSubmittedByPr,
                 knownBeneficiaries = Some(knownBeneficiaries)
+              ),
+              deceased = testReportSubmissionRequestBody.ihtNoticeRequest.deceased.copy(
+                deceasedChangeFlag = testReportSubmissionRequestBody.ihtNoticeRequest.deceased.deceasedChangeFlag,
+                deceasedPersonalDetails =
+                  testReportSubmissionRequestBody.ihtNoticeRequest.deceased.deceasedPersonalDetails,
+                deceasedDetails = testReportSubmissionRequestBody.ihtNoticeRequest.deceased.deceasedDetails.copy(
+                  noticeSubmittedBy = noticeSubmittedBy
+                )
               )
             )
           )
         )
-        val result = jsonPayloadSchemaValidator.validatePayload(EPID1767_v1_0_0, json)
+        val result = jsonPayloadSchemaValidator.validatePayload(EPID1767_v1_2_0, json)
         result.hasErrors mustBe false
       }
     }
 
     "should successfully validate json payload with organisation against EPID1767 working version 0.2 schema" in {
       val json: JsValue = Json.toJson(testReportSubmissionRequestBodyOrganisation)
-      val result = jsonPayloadSchemaValidator.validatePayload(EPID1767_v1_0_0, json)
+      val result = jsonPayloadSchemaValidator.validatePayload(EPID1767_v1_2_0, json)
       result.hasErrors mustBe false
     }
 
@@ -124,7 +131,7 @@ class JSONSchemaValidatorSpec extends BaseSpec {
           )
         )
       )
-      val result = jsonPayloadSchemaValidator.validatePayload(EPID1767_v1_0_0, json)
+      val result = jsonPayloadSchemaValidator.validatePayload(EPID1767_v1_2_0, json)
       result.hasErrors mustBe true
 
       val actualErrors = result.errors.map(_.toString)

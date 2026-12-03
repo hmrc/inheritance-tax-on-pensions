@@ -19,6 +19,7 @@ package uk.gov.hmrc.inheritancetaxonpensions.models
 import org.scalatest.matchers.must.Matchers
 import play.api.libs.json._
 import models.{IhtpOverviewReport, IhtpOverviewResponse, IhtpOverviewSuccess}
+import uk.gov.hmrc.inheritancetaxonpensions.config.Constants.dueDateDifferenceInDays
 import utils.TestValues
 import org.scalatest.freespec.AnyFreeSpec
 
@@ -27,13 +28,15 @@ import java.time.{Instant, LocalDate}
 class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues {
 
   private val submissionDate = Instant.parse("2026-04-10T16:12:49Z")
-  private val paymentDueDate = LocalDate.of(2026, 2, 2)
+  private val dateNoticeReceived = LocalDate.of(2026, 2, 2)
+  private val paymentDueDate = dateNoticeReceived.plusDays(dueDateDifferenceInDays)
   private val allocatedDate = LocalDate.of(2027, 10, 31)
 
   private val report = IhtpOverviewReport(
     uuid = None,
     fbNumber = Some(testFormBundleNumber),
     submissionDate = Some(submissionDate),
+    dateNoticeReceived = Some(dateNoticeReceived),
     paymentDueDate = Some(paymentDueDate),
     ihtVersion = "001",
     inheritanceTaxReference = testIhtReference,
@@ -41,26 +44,27 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
     firstForename = Some("Firstname"),
     surname = Some("Surname"),
     nino = Some(testNino),
-    ihtStatus = "Not reconciled",
+    ihtStatus = "Submitted",
     allocatedDate = Some(allocatedDate)
   )
 
-  private val success = IhtpOverviewSuccess(
-    ihtpOverview = Seq(report)
+  private val ihtNoticeOverviewResponse = IhtpOverviewSuccess(
+    ihtNoticeDetails = Seq(report)
   )
 
-  private val response = IhtpOverviewResponse(success)
+  private val response = IhtpOverviewResponse(ihtNoticeOverviewResponse)
 
   "IhtpOverviewResponse" - {
 
     "must successfully read from json" in {
       val json = Json.obj(
-        "success" -> Json.obj(
-          "ihtpOverview" -> Json.arr(
+        "ihtNoticeOverviewResponse" -> Json.obj(
+          "ihtNoticeDetails" -> Json.arr(
             Json.obj(
               "fbNumber" -> testFormBundleNumber,
               "submissionDate" -> "2026-04-10T16:12:49Z",
-              "paymentDueDate" -> "2026-02-02",
+              "dateNoticeReceived" -> "2026-02-02",
+              "paymentDueDate" -> "2026-03-09",
               "ihtVersion" -> "001",
               "inheritanceTaxReference" -> testIhtReference,
               "ihtPaymentReference" -> testIhtPaymentReference,
@@ -69,7 +73,7 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
               "secondForename" -> "M",
               "surname" -> "Surname",
               "nino" -> testNino,
-              "ihtStatus" -> "Not reconciled",
+              "ihtStatus" -> "Submitted",
               "allocatedDate" -> "2027-10-31"
             )
           )
@@ -82,17 +86,22 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
     "must successfully write to json" in {
       val json = Json.toJson(response)
 
-      (json \ "success" \ "ihtpOverview" \ 0 \ "fbNumber").as[String] mustBe testFormBundleNumber
-      (json \ "success" \ "ihtpOverview" \ 0 \ "submissionDate").as[String] mustBe "2026-04-10T16:12:49Z"
-      (json \ "success" \ "ihtpOverview" \ 0 \ "paymentDueDate").as[String] mustBe "2026-02-02"
-      (json \ "success" \ "ihtpOverview" \ 0 \ "ihtVersion").as[String] mustBe "001"
-      (json \ "success" \ "ihtpOverview" \ 0 \ "inheritanceTaxReference").as[String] mustBe testIhtReference
-      (json \ "success" \ "ihtpOverview" \ 0 \ "ihtPaymentReference").as[String] mustBe testIhtPaymentReference
-      (json \ "success" \ "ihtpOverview" \ 0 \ "firstForename").as[String] mustBe "Firstname"
-      (json \ "success" \ "ihtpOverview" \ 0 \ "surname").as[String] mustBe "Surname"
-      (json \ "success" \ "ihtpOverview" \ 0 \ "nino").as[String] mustBe testNino
-      (json \ "success" \ "ihtpOverview" \ 0 \ "ihtStatus").as[String] mustBe "Not reconciled"
-      (json \ "success" \ "ihtpOverview" \ 0 \ "allocatedDate").as[String] mustBe "2027-10-31"
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "fbNumber").as[String] mustBe testFormBundleNumber
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "submissionDate")
+        .as[String] mustBe "2026-04-10T16:12:49Z"
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "dateNoticeReceived")
+        .as[String] mustBe "2026-02-02"
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "paymentDueDate").as[String] mustBe "2026-03-09"
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "ihtVersion").as[String] mustBe "001"
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "inheritanceTaxReference")
+        .as[String] mustBe testIhtReference
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "ihtPaymentReference")
+        .as[String] mustBe testIhtPaymentReference
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "firstForename").as[String] mustBe "Firstname"
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "surname").as[String] mustBe "Surname"
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "nino").as[String] mustBe testNino
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "ihtStatus").as[String] mustBe "Submitted"
+      (json \ "ihtNoticeOverviewResponse" \ "ihtNoticeDetails" \ 0 \ "allocatedDate").as[String] mustBe "2027-10-31"
     }
 
     "must fail to read when success is missing" in {
@@ -104,9 +113,9 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
     }
 
     "must expose its case class values" in {
-      response.success mustBe success
-      response.copy(success = success) mustBe response
-      response.productElement(0) mustBe success
+      response.ihtNoticeOverviewResponse mustBe ihtNoticeOverviewResponse
+      response.copy(ihtNoticeOverviewResponse = ihtNoticeOverviewResponse) mustBe response
+      response.productElement(0) mustBe ihtNoticeOverviewResponse
       response.productArity mustBe 1
       response.productPrefix mustBe "IhtpOverviewResponse"
       response.toString must include("IhtpOverviewResponse")
@@ -117,16 +126,16 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
 
     "must successfully read from json" in {
       val json = Json.obj(
-        "ihtpOverview" -> Json.arr(Json.toJson(report))
+        "ihtNoticeDetails" -> Json.arr(Json.toJson(report))
       )
 
-      json.validate[IhtpOverviewSuccess] mustBe JsSuccess(success)
+      json.validate[IhtpOverviewSuccess] mustBe JsSuccess(ihtNoticeOverviewResponse)
     }
 
     "must successfully write to json" in {
-      val json = Json.toJson(success)
+      val json = Json.toJson(ihtNoticeOverviewResponse)
 
-      (json \ "ihtpOverview").as[Seq[IhtpOverviewReport]] mustBe Seq(report)
+      (json \ "ihtNoticeDetails").as[Seq[IhtpOverviewReport]] mustBe Seq(report)
     }
 
     "must read and write an empty overview list" in {
@@ -134,7 +143,7 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
       val json = Json.toJson(success)
 
       json.validate[IhtpOverviewSuccess] mustBe JsSuccess(success)
-      (json \ "ihtpOverview").as[Seq[IhtpOverviewReport]] mustBe Seq.empty
+      (json \ "ihtNoticeDetails").as[Seq[IhtpOverviewReport]] mustBe Seq.empty
     }
 
     "must fail to read when required fields are missing" in {
@@ -146,12 +155,12 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
     }
 
     "must expose its case class values" in {
-      success.ihtpOverview mustBe Seq(report)
-      success.copy(ihtpOverview = Seq(report)) mustBe success
-      success.productElement(0) mustBe Seq(report)
-      success.productArity mustBe 1
-      success.productPrefix mustBe "IhtpOverviewSuccess"
-      success.toString must include("IhtpOverviewSuccess")
+      ihtNoticeOverviewResponse.ihtNoticeDetails mustBe Seq(report)
+      ihtNoticeOverviewResponse.copy(ihtNoticeDetails = Seq(report)) mustBe ihtNoticeOverviewResponse
+      ihtNoticeOverviewResponse.productElement(0) mustBe Seq(report)
+      ihtNoticeOverviewResponse.productArity mustBe 1
+      ihtNoticeOverviewResponse.productPrefix mustBe "IhtpOverviewSuccess"
+      ihtNoticeOverviewResponse.toString must include("IhtpOverviewSuccess")
     }
 
     "must retain only the highest numerical version for each payment reference" in {
@@ -167,7 +176,7 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
         Nil
       )
 
-      result.ihtpOverview must contain theSameElementsAs Seq(versionTwo, otherReport)
+      result.ihtNoticeDetails must contain theSameElementsAs Seq(versionTwo, otherReport)
     }
 
     "must retain reports that do not have a payment reference" in {
@@ -176,7 +185,7 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
 
       val result = IhtpOverviewSuccess.filterForHighestVersion(List(firstDraft, secondDraft), Nil)
 
-      result.ihtpOverview mustBe Seq(firstDraft, secondDraft)
+      result.ihtNoticeDetails mustBe Seq(firstDraft, secondDraft)
     }
   }
 
@@ -186,7 +195,8 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
       val json = Json.obj(
         "fbNumber" -> testFormBundleNumber,
         "submissionDate" -> "2026-04-10T16:12:49Z",
-        "paymentDueDate" -> "2026-02-02",
+        "dateNoticeReceived" -> "2026-02-02",
+        "paymentDueDate" -> "2026-03-09",
         "ihtVersion" -> "001",
         "inheritanceTaxReference" -> testIhtReference,
         "ihtPaymentReference" -> testIhtPaymentReference,
@@ -195,7 +205,7 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
         "secondForename" -> "M",
         "surname" -> "Surname",
         "nino" -> testNino,
-        "ihtStatus" -> "Not reconciled",
+        "ihtStatus" -> "Submitted",
         "allocatedDate" -> "2027-10-31"
       )
 
@@ -220,6 +230,7 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
           uuid = None,
           fbNumber = None,
           submissionDate = None,
+          dateNoticeReceived = None,
           paymentDueDate = None,
           ihtVersion = "000",
           inheritanceTaxReference = secondIhtReference,
@@ -237,7 +248,7 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
       val json = Json.obj(
         "ihtVersion" -> "001",
         "ihtPaymentReference" -> "SHORT",
-        "ihtStatus" -> "Not reconciled"
+        "ihtStatus" -> "Submitted"
       )
 
       json.as[IhtpOverviewReport].inheritanceTaxReference mustBe "SHORT"
@@ -272,11 +283,12 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
       Json
         .obj(
           "submissionDate" -> "2026-04-10T16:12:49Z",
-          "paymentDueDate" -> "2026-02-02",
+          "dateNoticeReceived" -> "2026-02-02",
+          "paymentDueDate" -> "2026-03-09",
           "inheritanceTaxReference" -> testIhtReference,
           "firstForename" -> "Firstname",
           "surname" -> "Surname",
-          "ihtStatus" -> "Not reconciled"
+          "ihtStatus" -> "Submitted"
         )
         .validate[IhtpOverviewReport] mustBe a[JsError]
     }
@@ -286,12 +298,13 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
         .obj(
           "fbNumber" -> testFormBundleNumber,
           "submissionDate" -> "not-a-date",
+          "dateNoticeReceived" -> "not-a-date",
           "paymentDueDate" -> "not-a-date",
           "ihtVersion" -> "001",
           "inheritanceTaxReference" -> testIhtReference,
           "firstForename" -> "Firstname",
           "surname" -> "Surname",
-          "ihtStatus" -> "Not reconciled"
+          "ihtStatus" -> "Submitted"
         )
         .validate[IhtpOverviewReport] mustBe a[JsError]
     }
@@ -299,6 +312,7 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
     "must expose all case class values" in {
       report.fbNumber mustBe Some(testFormBundleNumber)
       report.submissionDate mustBe Some(submissionDate)
+      report.dateNoticeReceived mustBe Some(dateNoticeReceived)
       report.paymentDueDate mustBe Some(paymentDueDate)
       report.ihtVersion mustBe "001"
       report.inheritanceTaxReference mustBe testIhtReference
@@ -306,10 +320,11 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
       report.firstForename mustBe Some("Firstname")
       report.surname mustBe Some("Surname")
       report.nino mustBe Some(testNino)
-      report.ihtStatus mustBe "Not reconciled"
+      report.ihtStatus mustBe "Submitted"
       report.copy(
         fbNumber = report.fbNumber,
         submissionDate = report.submissionDate,
+        dateNoticeReceived = report.dateNoticeReceived,
         paymentDueDate = report.paymentDueDate,
         ihtVersion = report.ihtVersion,
         inheritanceTaxReference = report.inheritanceTaxReference,
@@ -320,7 +335,7 @@ class IhtpOverviewResponseSpec extends AnyFreeSpec with Matchers with TestValues
         ihtStatus = report.ihtStatus,
         allocatedDate = report.allocatedDate
       ) mustBe report
-      report.productArity mustBe 12
+      report.productArity mustBe 13
       report.productPrefix mustBe "IhtpOverviewReport"
       (report.productIterator.toSeq must contain).allOf(
         Some(testFormBundleNumber),

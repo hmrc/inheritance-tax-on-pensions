@@ -21,23 +21,25 @@ import play.api.mvc.AnyContentAsEmpty
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.inheritancetaxonpensions.repositories.UserAnswersRepository
 import uk.gov.hmrc.inheritancetaxonpensions.utils.UserAnswersHelper
-import uk.gov.hmrc.inheritancetaxonpensions.models._
+import uk.gov.hmrc.inheritancetaxonpensions.models.*
 import utils.TestValues
 import org.scalatest.freespec.AnyFreeSpec
-import org.mockito.Mockito._
+import org.mockito.Mockito.*
 import uk.gov.hmrc.inheritancetaxonpensions.connectors.IhtpReportConnector
 import org.scalatest.matchers.must.Matchers
 import uk.gov.hmrc.inheritancetaxonpensions.validators.{JSONSchemaValidator, SchemaValidationResult}
 import org.scalatest.BeforeAndAfterEach
-import play.api.libs.json.{JsObject, Json, JsPath}
+import play.api.libs.json.{JsObject, JsPath, Json}
 import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.YesNo.{No, Yes}
 import org.scalatest.concurrent.ScalaFutures.convertScalaFuture
 import org.mockito.ArgumentCaptor
 import org.scalatestplus.mockito.MockitoSugar
-import org.mockito.ArgumentMatchers._
+import org.mockito.ArgumentMatchers.*
+import uk.gov.hmrc.inheritancetaxonpensions.config.AppConfig
 import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.IndividualOrTrust
 
 import scala.concurrent.Future
+import scala.concurrent.duration._
 
 import java.time.Instant
 
@@ -65,13 +67,15 @@ class ReportSubmissionServiceSpec
   private val mockIhtpReportConnector: IhtpReportConnector = mock[IhtpReportConnector]
   private val mockAuditService: AuditService = mock[AuditService]
   private val mockAmendmentService: AmendmentService = mock[AmendmentService]
+  private val mockAppConfig = mock[AppConfig]
   private val service =
     new ReportSubmissionService(
       mockUserAnswersRepository,
       mockJSONSchemaValidator,
       mockIhtpReportConnector,
       mockAuditService,
-      mockAmendmentService
+      mockAmendmentService,
+      mockAppConfig
     )
 
   private val testAddress = Json.obj(
@@ -234,7 +238,6 @@ class ReportSubmissionServiceSpec
           IhTaxInformation(
             ihTaxChangeFlag = None,
             dateNoticeReceived = testPaymentNoticeDate,
-            noticeSubmittedByPr = Yes,
             knownBeneficiaries = Some(No),
             totalIhtPayable = Some(1000.00),
             totalInterestPayable = Some(50.00),
@@ -313,7 +316,6 @@ class ReportSubmissionServiceSpec
           IhTaxInformation(
             ihTaxChangeFlag = None,
             dateNoticeReceived = testPaymentNoticeDate,
-            noticeSubmittedByPr = Yes,
             knownBeneficiaries = Some(No),
             totalIhtPayable = Some(1000.00),
             totalInterestPayable = Some(50.00),
@@ -594,7 +596,6 @@ class ReportSubmissionServiceSpec
           IhTaxInformation(
             ihTaxChangeFlag = None,
             dateNoticeReceived = testPaymentNoticeDate,
-            noticeSubmittedByPr = Yes,
             knownBeneficiaries = Some(No),
             totalIhtPayable = Some(1000.00),
             totalInterestPayable = Some(50.00),
@@ -668,7 +669,6 @@ class ReportSubmissionServiceSpec
           IhTaxInformation(
             ihTaxChangeFlag = None,
             dateNoticeReceived = testPaymentNoticeDate,
-            noticeSubmittedByPr = Yes,
             knownBeneficiaries = Some(Yes),
             totalIhtPayable = Some(1234.56),
             totalInterestPayable = Some(1234.56),
@@ -744,7 +744,6 @@ class ReportSubmissionServiceSpec
       payloadCaptor.getValue.ihtNoticeRequest.ihTaxInformation mustBe IhTaxInformation(
         ihTaxChangeFlag = None,
         dateNoticeReceived = testPaymentNoticeDate,
-        noticeSubmittedByPr = Yes,
         knownBeneficiaries = Some(Yes),
         totalIhtPayable = Some(3000.50),
         totalInterestPayable = Some(75.25),
@@ -883,6 +882,9 @@ class ReportSubmissionServiceSpec
     }
 
     "return duplicateSubmission when submission is already locked" in {
+      when(mockAppConfig.submissionLockDuration)
+        .thenReturn(5.minutes)
+
       val lockedUserAnswers =
         UserAnswersHelper
           .set(
