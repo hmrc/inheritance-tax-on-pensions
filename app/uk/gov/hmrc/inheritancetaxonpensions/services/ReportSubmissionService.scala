@@ -21,17 +21,19 @@ import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
 import uk.gov.hmrc.inheritancetaxonpensions.repositories.UserAnswersRepository
 import uk.gov.hmrc.inheritancetaxonpensions.utils.UserAnswersHelper
-import uk.gov.hmrc.inheritancetaxonpensions.models.etmp._
+import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.*
 import uk.gov.hmrc.inheritancetaxonpensions.connectors.IhtpReportConnector
 import uk.gov.hmrc.inheritancetaxonpensions.validators.{JSONSchemaValidator, SchemaPaths}
-import uk.gov.hmrc.inheritancetaxonpensions.config.Constants
+import uk.gov.hmrc.inheritancetaxonpensions.config.{AppConfig, Constants}
 import com.google.inject.{Inject, Singleton}
 import play.api.Logging
-import play.api.libs.json.{JsObject, JsValue, Json}
+import play.api.libs.json.*
 import uk.gov.hmrc.inheritancetaxonpensions.models.audit.ReportSubmittedAuditModel
-import uk.gov.hmrc.inheritancetaxonpensions.models._
+import uk.gov.hmrc.inheritancetaxonpensions.models.*
 
 import scala.concurrent.{ExecutionContext, Future}
+import scala.util.Try
+import java.time.{Duration, Instant}
 
 @Singleton
 class ReportSubmissionService @Inject() (
@@ -39,7 +41,8 @@ class ReportSubmissionService @Inject() (
   jsonPayloadSchemaValidator: JSONSchemaValidator,
   ihtpReportConnector: IhtpReportConnector,
   auditService: AuditService,
-  amendmentService: AmendmentService
+  amendmentService: AmendmentService,
+  config: AppConfig,
 )(implicit ec: ExecutionContext)
     extends Logging {
 
@@ -49,37 +52,87 @@ class ReportSubmissionService @Inject() (
     for {
       userAnswersOpt <- userAnswersRepository.get(userAnswersId)
       result <- userAnswersOpt match {
-        case Some(userAnswers) =>
-          val version = (userAnswers.data \ Constants.ihtVersionPath).asOpt[String]
-          amendmentService
-            .applyChangeFlags(buildSubmissionPayload(userAnswers, pstr, ihtpAuthContext), pstr, userAnswers)
-            .flatMap {
-              case Left(errorResponse) =>
-                Future.successful(Left(errorResponse))
-              case Right(submissionPayLoad) =>
-                val payloadAsJson = Json.toJson(submissionPayLoad)
-                val schema = SchemaPaths.EPID1767_v1_2_0
-                val validationResult = jsonPayloadSchemaValidator.validatePayload(schema, payloadAsJson)
-                if (validationResult.hasErrors) {
-                  throw SchemaValidationFailureException(
-                    s"Invalid payload - validationErrors:" +
-                      s"${validationResult.toString}"
-                  )
-                } else {
-                  val submissionOutcome = ihtpReportConnector.submitReport(submissionPayLoad)
-                  submissionOutcome.map {
-                    case Right(submissionResponse) =>
-                      auditService.audit(ReportSubmittedAuditModel.build(submissionPayLoad, version))
-                    case _ => ()
+        case Some(ua) if isSubmissionLocked(ua) =>
+          logger.warn(
+            s"[ReportSubmissionService][submitReport] User answer $userAnswersId is locked for submission within the last 5 minutes"
+          )
+          Future.successful(Left(ErrorCodes.duplicateSubmission))
+
+        case Some(ua) =>
+          val version = (ua.data \ Constants.ihtVersionPath).asOpt[String]
+          val lockedUserAnswers =
+            UserAnswersHelper
+              .set(
+                ua,
+                JsPath \ "submissionLock",
+                Instant.now().toString
+              )
+              .get
+
+          for {
+            _ <- userAnswersRepository.set(lockedUserAnswers)
+
+            outcome <- amendmentService
+              .applyChangeFlags(
+                buildSubmissionPayload(lockedUserAnswers, pstr, ihtpAuthContext),
+                pstr,
+                lockedUserAnswers
+              )
+              .flatMap {
+                case Left(errorResponse) =>
+                  unlockSubmission(lockedUserAnswers).map(_ => Left(errorResponse))
+
+                case Right(submissionPayload) =>
+                  val payloadAsJson = Json.toJson(submissionPayload)
+                  val schema = SchemaPaths.EPID1767_v1_2_0
+                  val validationResult =
+                    jsonPayloadSchemaValidator.validatePayload(schema, payloadAsJson)
+
+                  if (validationResult.hasErrors) {
+                    unlockSubmission(lockedUserAnswers).flatMap { _ =>
+                      Future.failed(
+                        SchemaValidationFailureException(
+                          s"Invalid payload - validationErrors: ${validationResult.toString}"
+                        )
+                      )
+                    }
+                  } else {
+                    ihtpReportConnector.submitReport(submissionPayload).flatMap {
+                      case Right(submissionResponse) =>
+                        auditService.audit(
+                          ReportSubmittedAuditModel.build(submissionPayload, version)
+                        )
+                        Future.successful(Right(submissionResponse))
+
+                      case Left(errorResponse) =>
+                        unlockSubmission(lockedUserAnswers).map(_ => Left(errorResponse))
+                    }
                   }
-                  submissionOutcome
-                }
-            }
+              }
+          } yield outcome
+
         case None =>
-          logger.warn(s"[ReportSubmissionService][submitReport] User answers not found for id: $userAnswersId")
+          logger.warn(
+            s"[ReportSubmissionService][submitReport] User answers not found for id: $userAnswersId"
+          )
           Future.successful(Left(ErrorCodes.entityNotFound))
       }
     } yield result
+
+  private def isSubmissionLocked(userAnswers: UserAnswers): Boolean =
+    (userAnswers.data \ "submissionLock")
+      .asOpt[String]
+      .flatMap(value => Try(Instant.parse(value)).toOption)
+      .exists { timestamp =>
+        Duration.between(timestamp, Instant.now()).toMinutes < config.submissionLockDuration.toMinutes
+      }
+
+  private def unlockSubmission(userAnswers: UserAnswers): Future[Unit] = {
+    val updatedUserAnswers =
+      UserAnswersHelper.remove(userAnswers, JsPath \ "submissionLock").get
+
+    userAnswersRepository.set(updatedUserAnswers).map(_ => ())
+  }
 
   private def buildSubmissionPayload(
     userAnswers: UserAnswers,
