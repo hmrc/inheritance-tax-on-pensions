@@ -21,19 +21,21 @@ import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
 import uk.gov.hmrc.inheritancetaxonpensions.repositories.UserAnswersRepository
 import uk.gov.hmrc.inheritancetaxonpensions.utils.UserAnswersHelper
-import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.*
+import uk.gov.hmrc.inheritancetaxonpensions.models.etmp._
 import uk.gov.hmrc.inheritancetaxonpensions.connectors.IhtpReportConnector
 import uk.gov.hmrc.inheritancetaxonpensions.validators.{JSONSchemaValidator, SchemaPaths}
 import uk.gov.hmrc.inheritancetaxonpensions.config.{AppConfig, Constants}
 import com.google.inject.{Inject, Singleton}
 import play.api.Logging
-import play.api.libs.json.*
+import play.api.libs.json._
 import uk.gov.hmrc.inheritancetaxonpensions.models.audit.ReportSubmittedAuditModel
-import uk.gov.hmrc.inheritancetaxonpensions.models.*
+import uk.gov.hmrc.inheritancetaxonpensions.models._
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Try
+
 import java.time.{Duration, Instant}
+import java.util.concurrent.ConcurrentHashMap
 
 @Singleton
 class ReportSubmissionService @Inject() (
@@ -42,11 +44,28 @@ class ReportSubmissionService @Inject() (
   ihtpReportConnector: IhtpReportConnector,
   auditService: AuditService,
   amendmentService: AmendmentService,
-  config: AppConfig,
+  config: AppConfig
 )(implicit ec: ExecutionContext)
     extends Logging {
 
-  def submitReport(userAnswersId: String, pstr: String, ihtpAuthContext: IhtpAuthContext[Any])(implicit
+  private val inProgressSubmissions =
+    new ConcurrentHashMap[String, Future[Either[ErrorResponse, IhtpPaymentNoticeResponse]]]()
+
+  def submitReport(
+    userAnswersId: String,
+    pstr: String,
+    ihtpAuthContext: IhtpAuthContext[Any]
+  )(implicit hc: HeaderCarrier): Future[Either[ErrorResponse, IhtpPaymentNoticeResponse]] =
+    inProgressSubmissions.computeIfAbsent(
+      userAnswersId,
+      _ =>
+        submitReportInternal(userAnswersId, pstr, ihtpAuthContext)
+          .andThen { case _ =>
+            inProgressSubmissions.remove(userAnswersId)
+          }
+    )
+
+  def submitReportInternal(userAnswersId: String, pstr: String, ihtpAuthContext: IhtpAuthContext[Any])(implicit
     hc: HeaderCarrier
   ): Future[Either[ErrorResponse, IhtpPaymentNoticeResponse]] =
     for {
