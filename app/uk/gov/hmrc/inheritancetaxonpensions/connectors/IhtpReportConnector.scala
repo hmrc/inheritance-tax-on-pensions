@@ -184,10 +184,17 @@ class IhtpReportConnector @Inject() (
             )
             Future.successful(Left(ErrorCodes.entityNotFound))
           case response if response.status == UNPROCESSABLE_ENTITY =>
-            logger.warn(
-              "[IhtpReportConnector][submitReport] Unprocessable entity returned for submission"
-            )
-            Future.successful(Left(ErrorCodes.unprocessableEntity))
+            if (response.body.contains("\"code\":\"004\"")) {
+              logger.warn(
+                "[IhtpReportConnector][submitReport] Unprocessable entity returned for submission due to a duplicate submission"
+              )
+              Future.successful(Left(ErrorCodes.duplicateSubmission))
+            } else {
+              logger.warn(
+                "[IhtpReportConnector][submitReport] Unprocessable entity returned for submission"
+              )
+              Future.successful(Left(ErrorCodes.unprocessableEntity))
+            }
           case response if Constants.TransientErrorStatusCodes.contains(response.status) =>
             val elapsedTime = java.time.Duration.between(startTime, Instant.now()).toSeconds
             logger.warn(
