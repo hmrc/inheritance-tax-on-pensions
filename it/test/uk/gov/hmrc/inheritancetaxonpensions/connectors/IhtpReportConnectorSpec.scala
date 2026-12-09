@@ -371,14 +371,14 @@ class IhtpReportConnectorSpec extends BaseConnectorSpec with TestValues {
       }
     }
 
-    "return bad request when the response from the server is not found" in {
+    "return a not found when the response from the server is not found" in {
       wireMockServer.stubFor(
         get(urlEqualTo(s"$overviewUrl?pstr=$pstr&dateFrom=$testDateFrom&dateTo=$testDateTo"))
           .willReturn(notFound())
       )
 
       whenReady(connector.getOverview(pstr, testDateFrom, testDateTo, None, None, None)) { result =>
-        result mustBe Left(ErrorCodes.badRequest)
+        result mustBe Left(ErrorCodes.entityNotFound)
       }
     }
   }

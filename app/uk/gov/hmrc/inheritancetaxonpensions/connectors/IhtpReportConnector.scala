@@ -75,21 +75,24 @@ class IhtpReportConnector @Inject() (
           case response if response.status == BAD_REQUEST =>
             logger.warn("[IhtpReportConnector][getOverview] Bad request returned for overview")
             Left(ErrorCodes.badRequest)
+          case response if response.status == UNAUTHORIZED =>
+            logger.warn("[IhtpReportConnector][getOverview] Unauthorized returned for overview")
+            Left(ErrorCodes.unauthorized)
           case response if response.status == NOT_FOUND =>
             logger.warn("[IhtpReportConnector][getOverview] Not found returned for overview")
-            Left(ErrorCodes.badRequest)
+            Left(ErrorCodes.entityNotFound)
           case response if response.status == UNPROCESSABLE_ENTITY && response.body.contains("\"code\":\"087\"") =>
-            logger.warn(
+            logger.info(
               "[IhtpReportConnector][getOverview] Unprocessable entity and body with code 087 returned for overview"
             )
             Right(IhtpOverviewResponse(IhtpOverviewSuccess(Seq())))
           case response if response.status == UNPROCESSABLE_ENTITY =>
-            logger.warn("[IhtpReportConnector][getOverview] Unprocessable entity returned for overview")
+            unprocessableEntity(response, "getOverview")
             Left(ErrorCodes.unprocessableEntity)
           case response if Constants.TransientErrorStatusCodes.contains(response.status) =>
             val elapsedTime = java.time.Duration.between(startTime, Instant.now()).toMillis
             logger.warn(
-              s"[IhtpReportConnector][getOverview] IHTP Report overview failed with status: ${response.status} and took: ${elapsedTime} milliseconds."
+              s"[IhtpReportConnector][getOverview] IHTP Report overview failed with status: ${response.status}. This is a transient error the request will be retried, took: ${elapsedTime} milliseconds."
             )
             throw UpstreamErrorResponse(
               s"Transient error: ${response.status}",
@@ -172,12 +175,16 @@ class IhtpReportConnector @Inject() (
                 )
                 Future.successful(Left(ErrorCodes.unexpectedResponse))
             }
-          // TODO compare this with EPID error messages and log all possible information that cannot be PII for all error responses
           case response if response.status == BAD_REQUEST =>
             logger.warn(
               "[IhtpReportConnector][submitReport] Bad request returned for submission"
             )
             Future.successful(Left(ErrorCodes.badRequest))
+          case response if response.status == UNAUTHORIZED =>
+            logger.warn(
+              "[IhtpReportConnector][submitReport] Unauthorized returned for submission"
+            )
+            Future.successful(Left(ErrorCodes.unauthorized))
           case response if response.status == NOT_FOUND =>
             logger.warn(
               "[IhtpReportConnector][submitReport] Not found returned for submission"
@@ -190,15 +197,13 @@ class IhtpReportConnector @Inject() (
               )
               Future.successful(Left(ErrorCodes.duplicateSubmission))
             } else {
-              logger.warn(
-                "[IhtpReportConnector][submitReport] Unprocessable entity returned for submission"
-              )
+              unprocessableEntity(response, "submitReport")
               Future.successful(Left(ErrorCodes.unprocessableEntity))
             }
           case response if Constants.TransientErrorStatusCodes.contains(response.status) =>
             val elapsedTime = java.time.Duration.between(startTime, Instant.now()).toSeconds
             logger.warn(
-              s"[IhtpReportConnector][submitReport] IHTP Report submission failed with status: ${response.status} and took: ${elapsedTime} millisecondss."
+              s"[IhtpReportConnector][submitReport] IHTP Report submission failed with status: ${response.status}. This is a transient error the request will be retried, took: ${elapsedTime} milliseconds."
             )
             throw UpstreamErrorResponse(
               s"Transient error: ${response.status}",
@@ -226,9 +231,11 @@ class IhtpReportConnector @Inject() (
             )
             unexpectedReportResponse(correlationId)
         }
-      // TODO compare this with EPID error messages and log all possible information that is not PII for all error responses
       case status if documentedReportStatusCodes.contains(status) =>
         logger.warn(s"[IhtpReportConnector][getReport] Error status returned for report retrieval: $status")
+        withCorrelationId(response, correlationId)
+      case status if status == UNPROCESSABLE_ENTITY =>
+        unprocessableEntity(response, "getReport")
         withCorrelationId(response, correlationId)
       case status =>
         logger.warn(s"[IhtpReportConnector][getReport] Unexpected status returned for report retrieval: $status")
@@ -309,6 +316,19 @@ class IhtpReportConnector @Inject() (
     s"${config.getReportUrl}?$queryString"
   }
 
+  private def unprocessableEntity(response: HttpResponse, function: String) =
+    Try(response.json.as[IhtpErrorsResponse]) match {
+      case Success(errorsResponse) =>
+        logger.warn(
+          s"[IhtpReportConnector][${function}] Unprocessable entity returned with code: ${errorsResponse.errors.code
+              .getOrElse("Unknown")}"
+        )
+      case Failure(_) =>
+        logger.warn(
+          s"[IhtpReportConnector][${function}] Unprocessable entity returned with invalid JSON"
+        )
+    }
+
   private val correlationIdHeader = "correlationid"
   private val documentedReportStatusCodes =
     Set(
@@ -317,7 +337,6 @@ class IhtpReportConnector @Inject() (
       FORBIDDEN,
       NOT_FOUND,
       UNSUPPORTED_MEDIA_TYPE,
-      UNPROCESSABLE_ENTITY,
       INTERNAL_SERVER_ERROR,
       SERVICE_UNAVAILABLE
     )
