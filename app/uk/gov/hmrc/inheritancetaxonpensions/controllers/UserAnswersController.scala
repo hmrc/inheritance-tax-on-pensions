@@ -64,6 +64,26 @@ class UserAnswersController @Inject() (
     }
   }
 
+  def delete(id: String): Action[AnyContent] = Action.async { implicit request =>
+    val Seq(userName, schemeName, srnS, requestRole) =
+      requiredHeaders(HEADER_KEY_USER_NAME, HEADER_KEY_SCHEME_NAME, HEADER_KEY_SRN, HEADER_KEY_REQUEST_ROLE)
+
+    if (!cacheKeyService.validateCacheKey(id)) {
+      Future.successful(NotFound)
+    } else if (!cacheKeyService.extractSrn(id).contains(srnS)) {
+      Future.successful(NotFound)
+    } else {
+      authorisedAsIhtpUser(srnS) { _ =>
+        userAnswersRepository.clear(id).map {
+          case true => NoContent
+          case _ =>
+            logger.warn(s"[UserAnswersController][delete] Unable to remove user answers $id")
+            InternalServerError("Failed to delete the user answers")
+        }
+      }
+    }
+  }
+
   def set(): Action[AnyContent] = Action.async { implicit request =>
     val Seq(userName, schemeName, srnS, requestRole) =
       requiredHeaders(HEADER_KEY_USER_NAME, HEADER_KEY_SCHEME_NAME, HEADER_KEY_SRN, HEADER_KEY_REQUEST_ROLE)

@@ -1,0 +1,28 @@
+meta {
+  name: User Answers - Delete
+  type: http
+  seq: 15
+}
+
+delete {
+  url: {{ihtp_url}}/user-answers/{{user_answers_id}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  srn: {{srn}}
+  userName: TestUser
+  schemeName: TestScheme
+  requestRole: PSA
+}
+
+auth:bearer {
+  token: {{bearer_token}}
+}
+
+tests {
+  test("Status code is 204", function () {
+      expect(res.getStatus()).to.equal(204);
+  });
+}

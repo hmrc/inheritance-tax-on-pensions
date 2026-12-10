@@ -178,6 +178,115 @@ class UserAnswersControllerSpec extends BaseSpec with TestValues:
     }
   }
 
+  "Delete user answers" must {
+
+    "return NO_CONTENT (204) when the user answers are deleted" in {
+      when(mockAuthConnector.authorise[Option[String] ~ Enrolments](any(), any())(any(), any()))
+        .thenReturn(
+          Future.successful(new ~(Some(externalId), enrolments))
+        )
+      when(mockSchemeDetailsConnector.checkAssociation(any(), any(), any())(any(), any()))
+        .thenReturn(Future.successful(true))
+      when(mockUserAnswersRepository.clear(s"$srn-$uuid")).thenReturn(Future.successful(true))
+
+      val result = controller.delete(s"$srn-$uuid")(
+        fakeRequest.withHeaders(
+          newHeaders = HEADER_KEY_SRN -> srn,
+          HEADER_KEY_SCHEME_NAME -> schemeName,
+          HEADER_KEY_USER_NAME -> userName,
+          HEADER_KEY_REQUEST_ROLE -> HEADER_VALUE_PSA
+        )
+      )
+
+      status(result) mustEqual Status.NO_CONTENT
+      verify(mockAuthConnector, times(1)).authorise(any(), any())(any(), any())
+      verify(mockSchemeDetailsConnector, times(1)).checkAssociation(any(), any(), any())(any(), any())
+      verify(mockUserAnswersRepository, times(1)).clear(s"$srn-$uuid")
+    }
+
+    "return INTERNAL_SERVER_ERROR (500) when the delete is not acknowledged" in {
+      when(mockAuthConnector.authorise[Option[String] ~ Enrolments](any(), any())(any(), any()))
+        .thenReturn(
+          Future.successful(new ~(Some(externalId), enrolments))
+        )
+      when(mockSchemeDetailsConnector.checkAssociation(any(), any(), any())(any(), any()))
+        .thenReturn(Future.successful(true))
+      when(mockUserAnswersRepository.clear(s"$srn-$uuid")).thenReturn(Future.successful(false))
+
+      val result = controller.delete(s"$srn-$uuid")(
+        fakeRequest.withHeaders(
+          newHeaders = HEADER_KEY_SRN -> srn,
+          HEADER_KEY_SCHEME_NAME -> schemeName,
+          HEADER_KEY_USER_NAME -> userName,
+          HEADER_KEY_REQUEST_ROLE -> HEADER_VALUE_PSA
+        )
+      )
+
+      status(result) mustEqual Status.INTERNAL_SERVER_ERROR
+      verify(mockAuthConnector, times(1)).authorise(any(), any())(any(), any())
+      verify(mockSchemeDetailsConnector, times(1)).checkAssociation(any(), any(), any())(any(), any())
+      verify(mockUserAnswersRepository, times(1)).clear(s"$srn-$uuid")
+    }
+
+    "return BAD_REQUEST (400) when non of required headers exist" in {
+      intercept[BadRequestException] {
+        await(controller.delete(s"$srn-$uuid")(fakeRequest))
+      }
+      verify(mockAuthConnector, never).authorise(any(), any())(any(), any())
+      verify(mockSchemeDetailsConnector, never).checkAssociation(any(), any(), any())(any(), any())
+      verify(mockUserAnswersRepository, never).clear(any())
+    }
+
+    "return BAD_REQUEST (400) when some of required headers don't exist" in {
+      intercept[BadRequestException] {
+        await(
+          controller.delete(s"$srn-$uuid")(
+            fakeRequest.withHeaders(newHeaders = HEADER_KEY_SRN -> srn, HEADER_KEY_SCHEME_NAME -> schemeName)
+          )
+        )
+      }
+      verify(mockAuthConnector, never).authorise(any(), any())(any(), any())
+      verify(mockSchemeDetailsConnector, never).checkAssociation(any(), any(), any())(any(), any())
+      verify(mockUserAnswersRepository, never).clear(any())
+    }
+
+    "return NOT_FOUND (404) when the cache key is invalid" in {
+      val result = controller.delete("invalid-id")(
+        fakeRequest.withHeaders(
+          newHeaders = HEADER_KEY_SRN -> srn,
+          HEADER_KEY_SCHEME_NAME -> schemeName,
+          HEADER_KEY_USER_NAME -> userName,
+          HEADER_KEY_REQUEST_ROLE -> HEADER_VALUE_PSA
+        )
+      )
+
+      status(result) mustEqual Status.NOT_FOUND
+      verify(mockAuthConnector, never).authorise(any(), any())(any(), any())
+      verify(mockUserAnswersRepository, never).clear(any())
+    }
+
+    "return NOT_FOUND (404) when cache key SRN does not match header SRN" in {
+      when(mockAuthConnector.authorise[Option[String] ~ Enrolments](any(), any())(any(), any()))
+        .thenReturn(Future.successful(new ~(Some(externalId), enrolments)))
+      when(mockSchemeDetailsConnector.checkAssociation(any(), any(), any())(any(), any()))
+        .thenReturn(Future.successful(true))
+
+      val result = controller.delete(s"$srn-$uuid")(
+        fakeRequest.withHeaders(
+          newHeaders = HEADER_KEY_SRN -> "S9999999999",
+          HEADER_KEY_SCHEME_NAME -> schemeName,
+          HEADER_KEY_USER_NAME -> userName,
+          HEADER_KEY_REQUEST_ROLE -> HEADER_VALUE_PSA
+        )
+      )
+
+      status(result) mustEqual Status.NOT_FOUND
+      verify(mockAuthConnector, never).authorise(any(), any())(any(), any())
+      verify(mockSchemeDetailsConnector, never).checkAssociation(any(), any(), any())(any(), any())
+      verify(mockUserAnswersRepository, never).clear(any())
+    }
+  }
+
   "Set user answers" must {
 
     "return OK (200) when the operation is successful" in {
