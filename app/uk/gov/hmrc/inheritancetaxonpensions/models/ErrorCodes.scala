@@ -21,6 +21,7 @@ import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
 
 object ErrorCodes {
   val badRequest: ErrorResponse = ErrorResponse(BAD_REQUEST, "Bad request made")
+  val unauthorized: ErrorResponse = ErrorResponse(UNAUTHORIZED, "Unauthorized")
   val entityNotFound: ErrorResponse = ErrorResponse(NOT_FOUND, "Entity not found")
   val unprocessableEntity: ErrorResponse =
     ErrorResponse(UNPROCESSABLE_ENTITY, "The request was received but could not be processed")

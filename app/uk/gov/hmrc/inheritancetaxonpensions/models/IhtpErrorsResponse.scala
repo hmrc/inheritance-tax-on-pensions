@@ -20,10 +20,10 @@ import play.api.libs.json._
 
 import scala.annotation.tailrec
 
-case class IhtpOverviewErrorResponse(errors: Errors)
+case class IhtpErrorsResponse(errors: Errors)
 
-object IhtpOverviewErrorResponse {
-  implicit val formats: OFormat[IhtpOverviewErrorResponse] = Json.format[IhtpOverviewErrorResponse]
+object IhtpErrorsResponse {
+  implicit val formats: OFormat[IhtpErrorsResponse] = Json.format[IhtpErrorsResponse]
 }
 
 case class Errors(processingDate: Option[String], code: Option[String], text: Option[String])
