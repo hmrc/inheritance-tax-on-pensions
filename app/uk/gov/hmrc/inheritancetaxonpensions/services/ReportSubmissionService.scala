@@ -35,7 +35,6 @@ import scala.concurrent.{ExecutionContext, Future}
 import scala.util.Try
 
 import java.time.{Duration, Instant}
-import java.util.concurrent.ConcurrentHashMap
 
 @Singleton
 class ReportSubmissionService @Inject() (
@@ -48,24 +47,7 @@ class ReportSubmissionService @Inject() (
 )(implicit ec: ExecutionContext)
     extends Logging {
 
-  private val inProgressSubmissions =
-    new ConcurrentHashMap[String, Future[Either[ErrorResponse, IhtpPaymentNoticeResponse]]]()
-
-  def submitReport(
-    userAnswersId: String,
-    pstr: String,
-    ihtpAuthContext: IhtpAuthContext[Any]
-  )(implicit hc: HeaderCarrier): Future[Either[ErrorResponse, IhtpPaymentNoticeResponse]] =
-    inProgressSubmissions.computeIfAbsent(
-      userAnswersId,
-      _ =>
-        submitReportInternal(userAnswersId, pstr, ihtpAuthContext)
-          .andThen { case _ =>
-            inProgressSubmissions.remove(userAnswersId)
-          }
-    )
-
-  def submitReportInternal(userAnswersId: String, pstr: String, ihtpAuthContext: IhtpAuthContext[Any])(implicit
+  def submitReport(userAnswersId: String, pstr: String, ihtpAuthContext: IhtpAuthContext[Any])(implicit
     hc: HeaderCarrier
   ): Future[Either[ErrorResponse, IhtpPaymentNoticeResponse]] =
     for {
