@@ -16,6 +16,7 @@
 
 package uk.gov.hmrc.inheritancetaxonpensions.services
 
+import uk.gov.hmrc.inheritancetaxonpensions.config.AppConfig
 import models.{IhtpOverviewReport, IhtpOverviewResponse, IhtpOverviewSuccess}
 import uk.gov.hmrc.inheritancetaxonpensions.repositories.UserAnswersRepository
 import org.scalatest.concurrent.ScalaFutures.convertScalaFuture
@@ -45,16 +46,21 @@ class ReportRetrievalServiceSpec
     with BeforeAndAfterEach
     with TestValues {
 
-  override def beforeEach(): Unit = reset(mockUserAnswersRepository, mockIhtpReportConnector)
+  override def beforeEach(): Unit = {
+    reset(mockUserAnswersRepository, mockIhtpReportConnector, mockAppConfig)
+    when(mockAppConfig.overviewApiDisabled).thenReturn(false)
+  }
 
   implicit val hc: HeaderCarrier = HeaderCarrier()
   implicit val ec: scala.concurrent.ExecutionContext = scala.concurrent.ExecutionContext.global
 
   private val mockUserAnswersRepository: UserAnswersRepository = mock[UserAnswersRepository]
   private val mockIhtpReportConnector: IhtpReportConnector = mock[IhtpReportConnector]
+  private val mockAppConfig: AppConfig = mock[AppConfig]
   private val instant = Instant.now.truncatedTo(ChronoUnit.MILLIS)
   private val stubClock: Clock = Clock.fixed(instant, ZoneId.systemDefault)
-  private val service = new ReportRetrievalService(mockUserAnswersRepository, mockIhtpReportConnector, stubClock)
+  private val service =
+    new ReportRetrievalService(mockUserAnswersRepository, mockIhtpReportConnector, mockAppConfig, stubClock)
   private val testIhtVersion = "001"
 
   "getOverview" - {
@@ -303,6 +309,31 @@ class ReportRetrievalServiceSpec
         case Right(value) =>
           value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 1
       }
+    }
+
+    "returns only drafts without calling the connector when the overview API is disabled" in {
+
+      when(mockAppConfig.overviewApiDisabled).thenReturn(true)
+
+      when(mockUserAnswersRepository.findBySrn(any()))
+        .thenReturn(
+          Future.successful(
+            Seq(
+              emptyUserAnswers.copy(data = testUserAnswerJson)
+            )
+          )
+        )
+
+      val result = service.getOverview(testPstr, srn, testDateFrom, testDateTo, None, None, None).futureValue
+
+      result match {
+        case Left(value) => fail("unexpected")
+        case Right(value) =>
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails must have size 1
+          value.ihtNoticeOverviewResponse.ihtNoticeDetails.map(_.ihtStatus) mustBe Seq("In progress")
+      }
+
+      verify(mockIhtpReportConnector, never()).getOverview(any(), any(), any(), any(), any(), any())(any())
     }
 
     "errors out when connector errors out" in {

@@ -59,6 +59,11 @@ class AppConfig @Inject() (config: Configuration, servicesConfig: ServicesConfig
   private lazy val getIhtpOverviewUrl: String = getConfStringAndThrowIfNotFound(
     "ihtp-report.url.getOverview"
   )
+
+  lazy val overviewApiDisabled: Boolean = servicesConfig.getConfBool(
+    "ihtp-report.overview-API-disabled",
+    false
+  )
   // IHTP Report End
 
   val ifsTimeout: Duration = config.get[Duration]("ifs.timeout")
