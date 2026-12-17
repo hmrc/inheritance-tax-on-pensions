@@ -26,7 +26,7 @@ import uk.gov.hmrc.inheritancetaxonpensions.repositories.UserAnswersRepository
 import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.YesNo.{No, Yes}
 import uk.gov.hmrc.inheritancetaxonpensions.models._
 import uk.gov.hmrc.inheritancetaxonpensions.models.etmp.{IndividualOrOrg, IndividualOrTrust, YesNo}
-import uk.gov.hmrc.inheritancetaxonpensions.config.Constants
+import uk.gov.hmrc.inheritancetaxonpensions.config.{AppConfig, Constants}
 import com.google.inject.{Inject, Singleton}
 import play.api.Logging
 import play.api.libs.json._
@@ -42,6 +42,7 @@ import java.time._
 class ReportRetrievalService @Inject() (
   userAnswersRepository: UserAnswersRepository,
   ihtpReportConnector: IhtpReportConnector,
+  appConfig: AppConfig,
   clock: Clock
 ) extends Logging {
 
@@ -58,14 +59,18 @@ class ReportRetrievalService @Inject() (
     ec: ExecutionContext
   ): Future[Either[ErrorResponse, IhtpOverviewResponse]] =
     val downstreamEitherF: Future[Either[ErrorResponse, IhtpOverviewResponse]] =
-      ihtpReportConnector.getOverview(
-        pstr,
-        dateFrom,
-        dateTo,
-        optionalIhtPaymentReference,
-        optionalIhtReference,
-        optionalNino
-      )
+      if (appConfig.overviewApiDisabled) {
+        Future.successful(Right(IhtpOverviewResponse(IhtpOverviewSuccess(Seq.empty))))
+      } else {
+        ihtpReportConnector.getOverview(
+          pstr,
+          dateFrom,
+          dateTo,
+          optionalIhtPaymentReference,
+          optionalIhtReference,
+          optionalNino
+        )
+      }
 
     val inProgressF: Future[Seq[UserAnswers]] =
       userAnswersRepository.findBySrn(srn).recover { case e =>
