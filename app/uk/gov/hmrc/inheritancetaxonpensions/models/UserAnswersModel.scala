@@ -33,7 +33,8 @@ case class UserAnswersModel(
   areBeneficiariesKnown: Option[Boolean],
   ihtPaymentReference: Option[String],
   ihtVersion: Option[String],
-  submissionDate: Option[String]
+  submissionDate: Option[String],
+  ihtPaid: Boolean = false
 )
 
 object UserAnswersModel {
